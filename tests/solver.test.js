@@ -33,6 +33,13 @@ const weight = solver.solve('Calculate the weight of a 20 kg sack.');
 assert.equal(weight.status, 'solved');
 assert.equal(weight.answer, '196.2 N');
 
+const linear = solver.solve('Solve 2x + 3 = 11.');
+assert.equal(linear.status, 'solved');
+assert.equal(linear.answer, '4');
+
+const nonlinear = solver.solve('Solve x^2 = 9.');
+assert.equal(nonlinear.status, 'unsupported');
+
 const unsupported = solver.solve('Explain why the sky appears blue.');
 assert.equal(unsupported.status, 'unsupported');
 

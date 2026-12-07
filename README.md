@@ -1,38 +1,46 @@
 # PHANTOM
 
-PHANTOM is a local-first browser assistant for Microsoft Edge and Chromium browsers. It places a small draggable holographic bubble over webpages, detects supported maths and introductory physics questions, and displays solution cards beside the source questions.
+PHANTOM is a maths-focused, local-first browser extension for Microsoft Edge. It detects visible maths questions on webpages, places compact answer bubbles near the questions when there is room, and uses a specialist local maths model for problems the built-in solver cannot handle.
 
-## Current build: 0.1.0
+ORACLE remains the general-purpose assistant. PHANTOM is deliberately focused on mathematics.
 
-The first milestone includes:
+## Current build: 0.2.0
 
-- Manifest V3 extension foundation.
-- Floating, draggable glass-style PHANTOM orb.
-- Expandable assistant panel with scan status and detected-question list.
-- Automatic page scanning for common maths and physics question patterns.
-- Answer cards anchored to detected questions and repositioned while scrolling.
-- Deterministic arithmetic and selected introductory physics calculations.
-- Step-by-step explanations for supported calculations.
-- Extension popup to enable or disable PHANTOM.
-- Local browser storage for the enabled state and orb position.
+- Floating draggable PHANTOM bubble with an original monochrome mask mark.
+- Redesigned glass-dark assistant panel and matching popup.
+- Wider maths-question detection for arithmetic, algebra, percentages, geometry, statistics, probability, sequences and related topics.
+- Non-overlapping answer placement. Bubbles avoid other answer bubbles, detected questions, the open PHANTOM panel and the floating control. When the page is too crowded, the answer remains available in the panel list instead of covering the question.
+- Existing deterministic calculations remain the first choice for supported expressions and formula questions.
+- Optional local Qwen maths reasoning for questions the deterministic solver cannot handle.
+- Local model download controls and progress display.
 
-## Install in Microsoft Edge
+## Build for Microsoft Edge
+
+PHANTOM now bundles its inference runtime locally to comply with Manifest V3 extension security rules. You need Node.js 22.12 or later to build the extension.
 
 1. Download or clone this repository.
-2. Open edge://extensions.
-3. Turn on Developer mode.
-4. Select Load unpacked.
-5. Choose the repository folder containing manifest.json.
-6. Open a normal webpage containing a supported maths or physics question.
+2. Open a terminal in the repository folder.
+3. Run npm install.
+4. Run npm run build.
+5. Open edge://extensions in Microsoft Edge and enable Developer mode.
+6. Select Load unpacked and choose the generated dist folder.
 
-For changes pulled from GitHub, return to edge://extensions and select Reload on PHANTOM.
+After pulling future changes, run npm run build again, then select Reload on PHANTOM in edge://extensions.
 
-## What the first solver supports
+## Local maths AI
 
-The deterministic solver currently supports:
+PHANTOM uses onnx-community/Qwen2.5-Math-1.5B-Instruct through Transformers.js. The model is loaded in a dedicated local worker with the q4f16 quantisation and WebGPU. The first model setup downloads approximately 1.2 GB of model data from Hugging Face; subsequent visits can reuse the browser's local model cache.
+
+To download and initialise it, open PHANTOM's floating bubble and select Load AI. The first download may take some time and needs a stable connection. Keep the tab open while it downloads and initialises.
+
+Page text and inference stay in the browser. PHANTOM downloads model files and configuration from Hugging Face, but it does not send the questions to a paid inference API. If WebGPU is unavailable or the model cannot fit in available memory, PHANTOM reports that failure rather than pretending the question was solved.
+
+The Qwen2.5-Math model is specialised for maths, not general conversation. It can provide more flexible reasoning than the built-in formula solver, but generated explanations can still contain mistakes. Check important work, especially multi-step algebra and questions involving diagrams. For supported calculations, PHANTOM keeps the deterministic solver as its first choice.
+
+## What the built-in solver supports
 
 - Arithmetic expressions with brackets and the operators +, -, *, / and ^.
-- Linear equations in one unknown, such as 2x + 3 = 11 (nonlinear equations are explicitly left unsupported).
+- Linear equations in one unknown, such as 2x + 3 = 11 (nonlinear equations are left to the local maths model).
 - Work done: W = F × d.
 - Average speed: v = d ÷ t.
 - Force: F = m × a.
@@ -40,29 +48,22 @@ The deterministic solver currently supports:
 - Gravitational potential energy: GPE = m × g × h.
 - Kinetic energy: KE = ½mv².
 
-The question detector is heuristic. It will not recognise every layout or every way of wording a question. Unsupported questions are labelled as detected but not solved; PHANTOM must not invent an answer.
+The detector is heuristic and will not recognise every website layout or every question. It avoids common form controls and editable fields. Unsupported or ambiguous questions are not assigned invented deterministic answers.
 
-## Local AI status
+## Permissions and privacy
 
-This starter build does not yet bundle a language model. Its current answers come from deterministic, in-browser rules and formula calculations. No paid API or external inference service is used.
+PHANTOM requests local storage and access to Hugging Face model-file hosts so it can download the model weights and tokenizer/configuration files. It does not need a paid API key or a remote inference service. The content script reads visible page text locally to identify maths questions.
 
-The next AI milestone is a locally downloaded model running in a dedicated worker, with explicit model download/storage controls and a graceful fallback when WebGPU is unavailable. Model selection and device compatibility should be tested before choosing a default model.
+## Development
 
-## Privacy and permissions
+- src/solver.js: deterministic maths and formula solver.
+- src/question-detector.js: visible maths-question detection.
+- src/bubble-layout.js: collision-aware answer-bubble placement.
+- src/ai-worker.js: local Qwen maths inference worker source.
+- src/content.js: page scan, UI, model lifecycle and answer rendering.
+- src/overlay.css: floating bubble, panel and answer-bubble styling.
+- assets/phantom-mark.svg: PHANTOM logo mark.
+- scripts/build.mjs: copies the extension and bundles the local AI runtime into dist.
+- tests/: solver and bubble-layout tests.
 
-PHANTOM currently requests only the extension storage permission. Its content script runs on ordinary HTTP and HTTPS webpages to read visible page text and position answer cards. Page text is processed locally in the browser and is not sent to a remote server.
-
-The current detector avoids common form controls and editable fields. This is an initial safeguard, not a substitute for a full site exclusion and privacy-controls system.
-
-## Project structure
-
-- src/background.js: default local settings.
-- src/solver.js: safe arithmetic parser and introductory physics formula solver.
-- src/question-detector.js: visible page question detection.
-- src/content.js: floating interface, automatic scanning and anchored answer cards.
-- src/overlay.css: isolated holographic interface styles.
-- src/popup.html, popup.css and popup.js: extension controls.
-
-## Development notes
-
-This is an early development build, not a finished AI tutor. Test it on representative pages and report false detections, missing questions, incorrect positioning or calculation issues before expanding the solver.
+Run npm test to execute the deterministic solver and layout tests. The model itself still needs to be tested in the target Edge installation and on the user's GPU.

@@ -3,7 +3,6 @@
   "version": "0.2.0",
   "private": true,
   "description": "PHANTOM maths-focused local AI browser extension.",
-  "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
     "test": "node tests/solver.test.js && node tests/layout.test.js"

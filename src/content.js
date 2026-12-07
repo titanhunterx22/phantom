@@ -425,7 +425,7 @@
     try {
       while (state.aiReady && !state.paused) {
         const item = state.questions.find((candidate) =>
-          candidate.solution.status === 'unsupported' && !candidate.aiQueued
+          candidate.solution.status === 'unsupported' && !candidate.aiQueued && !candidate.aiFailed
         );
         if (!item) break;
 

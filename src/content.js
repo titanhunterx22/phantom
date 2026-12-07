@@ -15,6 +15,7 @@
     dragging: false,
     position: null,
     aiReady: false,
+    aiInstalled: false,
     aiLoading: false,
     aiQueueRunning: false
   };
@@ -57,9 +58,9 @@
     '<div class="panel-status"><span class="status-dot"></span><span class="status-label">Initialising maths scan</span></div>' +
     '<div class="scan-summary"><div><strong class="question-count">0</strong><span>QUESTIONS</span></div><div><strong class="solved-count">0</strong><span>SOLVED</span></div></div>' +
     '<section class="model-card" aria-label="Local maths AI">' +
-      '<div class="model-heading"><div><strong>QWEN MATHS · 1.5B</strong><small class="model-state">Not loaded · local WebGPU</small></div><span class="model-chip">LOCAL</span></div>' +
+      '<div class="model-heading"><div><strong>QWEN MATHS · 1.5B</strong><small class="model-state">Checking local install…</small></div><span class="model-chip">LOCAL</span></div>' +
       '<div class="model-progress" aria-hidden="true"><span class="model-progress-fill"></span></div>' +
-      '<div class="model-actions"><small class="model-hint">Approx. 1.2 GB one-time model download</small><button class="model-button" type="button">Load AI</button></div>' +
+      '<div class="model-actions"><small class="model-hint">Downloads once and stays in Edge's local model cache</small><button class="model-button" type="button" disabled>Checking…</button></div>' +
     '</section>' +
     '<div class="panel-section-title">DETECTED MATHS <span class="section-line"></span></div>' +
     '<div class="question-list"><div class="empty-state">PHANTOM is looking for maths problems on this page.</div></div>' +
@@ -96,6 +97,23 @@
     }
   }
 
+  function updateModelInstallUI() {
+    if (state.aiReady) {
+      modelButton.disabled = true;
+      modelButton.textContent = 'AI ready';
+      modelHint.textContent = 'Installed and cached on this device';
+      setModelStatus('Ready · running locally', 100);
+      return;
+    }
+    if (state.aiLoading) return;
+    modelButton.disabled = false;
+    modelButton.textContent = state.aiInstalled ? 'Start Maths AI' : 'Install Maths AI';
+    modelHint.textContent = state.aiInstalled
+      ? 'Already installed. Start it from this device’s local cache.'
+      : 'One-time download · about 1.21 GB of model weights';
+    setModelStatus(state.aiInstalled ? 'Installed locally · ready to start' : 'Not installed · install from PHANTOM');
+  }
+
   function failPendingAi(message) {
     for (const [id, pending] of aiPending.entries()) {
       aiPending.delete(id);
@@ -105,21 +123,40 @@
 
   function handleAiMessage(event) {
     const data = event.data || {};
+    if (data.type === 'storage') {
+      if (Number.isFinite(data.available)) {
+        const gb = (data.available / 1_000_000_000).toFixed(1);
+        modelHint.textContent = 'Checking device storage · ' + gb + ' GB available';
+      }
+      return;
+    }
+
+    if (data.type === 'starting') {
+      setModelStatus(state.aiInstalled ? 'Starting from local cache' : 'Preparing first download');
+      return;
+    }
+
     if (data.type === 'progress') {
       const progress = Number.isFinite(data.progress) ? data.progress : null;
       const file = data.file ? String(data.file).split('/').pop() : '';
-      setModelStatus(file ? 'Loading ' + file : 'Downloading / preparing model files', progress);
+      const percentage = Number.isFinite(progress)
+        ? ' · ' + Math.round(progress > 1 ? progress : progress * 100) + '%'
+        : '';
+      setModelStatus(file ? 'Downloading ' + file + percentage : 'Downloading model files' + percentage, progress);
+      if (file) modelHint.textContent = 'PHANTOM is downloading the AI directly into Edge’s local cache';
       return;
     }
 
     if (data.type === 'ready') {
       state.aiReady = true;
+      state.aiInstalled = true;
       state.aiLoading = false;
+      chrome.storage.local.set({ mathModelInstalled: true });
       modelButton.disabled = true;
-      modelButton.textContent = 'Ready';
-      modelHint.textContent = 'Model cached locally for future visits';
+      modelButton.textContent = 'AI ready';
+      modelHint.textContent = 'Installed and cached on this device';
       modelProgressFill.style.width = '100%';
-      setModelStatus('Ready · Qwen maths running locally', 100);
+      setModelStatus('Ready · running locally', 100);
       solveQueuedQuestions();
       return;
     }
@@ -152,9 +189,9 @@
       }
       state.aiLoading = false;
       modelButton.disabled = false;
-      modelButton.textContent = 'Retry load';
-      setModelStatus('Could not load · ' + (data.message || 'Unknown error'));
-      modelHint.textContent = 'Check Edge WebGPU support and available memory';
+      modelButton.textContent = state.aiInstalled ? 'Retry start' : 'Retry install';
+      setModelStatus('Setup failed · ' + (data.message || 'Unknown error'));
+      modelHint.textContent = 'Check your connection, storage and Edge WebGPU support, then retry.';
     }
   }
 
@@ -167,7 +204,7 @@
         state.aiLoading = false;
         state.aiReady = false;
         modelButton.disabled = false;
-        modelButton.textContent = 'Retry load';
+        modelButton.textContent = state.aiInstalled ? 'Retry start' : 'Retry install';
         setModelStatus('AI worker stopped unexpectedly');
         modelHint.textContent = 'Download the latest PHANTOM-Edge package from GitHub Actions and load its extracted folder.';
         failPendingAi('The PHANTOM maths worker stopped unexpectedly.');
@@ -176,9 +213,9 @@
       return true;
     } catch (error) {
       setModelStatus('AI runtime not built');
-      modelHint.textContent = 'Install the ready-built PHANTOM-Edge package from the repository Actions page.';
+      modelHint.textContent = 'This PHANTOM copy is missing its bundled AI runtime. Install the ready-built Edge package.';
       modelButton.disabled = false;
-      modelButton.textContent = 'Build required';
+      modelButton.textContent = 'Runtime missing';
       return false;
     }
   }
@@ -188,10 +225,12 @@
     if (!ensureAiWorker()) return;
     state.aiLoading = true;
     modelButton.disabled = true;
-    modelButton.textContent = 'Loading…';
+    modelButton.textContent = state.aiInstalled ? 'Starting…' : 'Installing…';
     modelProgressFill.style.width = '4%';
-    modelHint.textContent = 'The first download is large. Keep this tab open.';
-    setModelStatus('Starting local WebGPU model');
+    modelHint.textContent = state.aiInstalled
+      ? 'Starting the model from this device’s local cache'
+      : 'Downloading Qwen directly inside PHANTOM. Keep this tab open.';
+    setModelStatus(state.aiInstalled ? 'Starting local model' : 'Starting first-time download');
     aiWorker.postMessage({ type: 'load' });
   }
 
@@ -588,9 +627,11 @@
 
   function start() {
     chrome.storage.local.get(
-      { enabled: true, autoAnswers: true, orbPosition: null },
+      { enabled: true, autoAnswers: true, orbPosition: null, mathModelInstalled: false },
       (settings) => {
         state.position = settings.orbPosition;
+        state.aiInstalled = Boolean(settings.mathModelInstalled);
+        updateModelInstallUI();
         if (state.position) setOrbPosition(state.position.left, state.position.top);
         else setOrbPosition(window.innerWidth - 78, window.innerHeight - 78);
         setEnabled(settings.enabled);
@@ -600,6 +641,10 @@
     chrome.storage.onChanged.addListener((changes, area) => {
       if (area !== 'local') return;
       if (changes.enabled) setEnabled(changes.enabled.newValue);
+      if (changes.mathModelInstalled) {
+        state.aiInstalled = Boolean(changes.mathModelInstalled.newValue);
+        updateModelInstallUI();
+      }
       if (changes.orbPosition && changes.orbPosition.newValue) {
         setOrbPosition(changes.orbPosition.newValue.left, changes.orbPosition.newValue.top);
       }

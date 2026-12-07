@@ -1,0 +1,4 @@
+node_modules/
+dist/
+src/ai-worker.bundle.js
+*.log

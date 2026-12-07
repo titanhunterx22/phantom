@@ -4,7 +4,7 @@ PHANTOM is a maths-focused, local-first browser extension for Microsoft Edge. It
 
 ORACLE remains the general-purpose assistant. PHANTOM is deliberately focused on mathematics.
 
-## Current build: 0.2.0
+## Current build: 0.3.0
 
 - Floating draggable PHANTOM bubble with an original monochrome mask mark.
 - Redesigned glass-dark assistant panel and matching popup.
@@ -12,6 +12,8 @@ ORACLE remains the general-purpose assistant. PHANTOM is deliberately focused on
 - Non-overlapping answer placement. Bubbles avoid other answer bubbles, detected questions, the open PHANTOM panel and the floating control. When the page is too crowded, the answer remains available in the panel list instead of covering the question.
 - Existing deterministic calculations remain the first choice for supported expressions and formula questions.
 - Optional local Qwen maths reasoning for questions the deterministic solver cannot handle.
+- First-run AI installation directly from the PHANTOM panel, with download progress, Edge Cache Storage reuse and local storage checks.
+- Repeat visits can start the already-cached model without downloading it again.
 - Local model download controls and progress display.
 
 ## Install the ready-built Microsoft Edge version
@@ -34,7 +36,7 @@ For developers who want to build from source, install Node.js 22.12 or later, th
 
 PHANTOM uses onnx-community/Qwen2.5-Math-1.5B-Instruct through Transformers.js. The model is loaded in a dedicated local worker with the q4f16 quantisation and WebGPU. The first model setup downloads approximately 1.2 GB of model data from Hugging Face; subsequent visits can reuse the browser's local model cache.
 
-To download and initialise it, open PHANTOM's floating bubble and select Load AI. The first download may take some time and needs a stable connection. Keep the tab open while it downloads and initialises.
+To install and initialise it, open PHANTOM's floating bubble and select Install Maths AI. PHANTOM downloads the model files directly from inside its own panel, reports download progress, and stores them in Edge's Cache Storage. On later visits the button changes to Start Maths AI and the cached files are reused. You do not need Node.js, Python, a terminal, a separate model downloader, an API key or an AI application. The first download needs an internet connection; subsequent inference can run offline as long as Edge retains the browser cache.
 
 Page text and inference stay in the browser. PHANTOM downloads model files and configuration from Hugging Face, but it does not send the questions to a paid inference API. If WebGPU is unavailable or the model cannot fit in available memory, PHANTOM reports that failure rather than pretending the question was solved.
 
@@ -55,7 +57,7 @@ The detector is heuristic and will not recognise every website layout or every q
 
 ## Permissions and privacy
 
-PHANTOM requests local storage and access to Hugging Face model-file hosts so it can download the model weights and tokenizer/configuration files. It does not need a paid API key or a remote inference service. The content script reads visible page text locally to identify maths questions.
+PHANTOM requests local storage and access to Hugging Face model-file hosts so it can download the model weights and tokenizer/configuration files from within the interface. The model is cached in Edge's browser storage; the browser may still evict cached site data under storage pressure. PHANTOM does not need a paid API key or a remote inference service. The content script reads visible page text locally to identify maths questions.
 
 ## Development
 

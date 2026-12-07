@@ -5,6 +5,7 @@
   window.__PHANTOM_BOOTED__ = true;
 
   const ROOT_ID = 'phantom-extension-root';
+  const LOGO_URL = chrome.runtime.getURL('assets/phantom-mark.svg');
   const state = {
     enabled: true,
     expanded: false,
@@ -12,8 +13,15 @@
     cards: new Map(),
     paused: false,
     dragging: false,
-    position: null
+    position: null,
+    aiReady: false,
+    aiLoading: false,
+    aiQueueRunning: false
   };
+
+  let aiWorker = null;
+  let aiRequestCounter = 0;
+  const aiPending = new Map();
 
   const host = document.createElement('div');
   host.id = ROOT_ID;
@@ -33,25 +41,30 @@
   const orb = document.createElement('button');
   orb.className = 'phantom-orb';
   orb.type = 'button';
-  orb.title = 'Open PHANTOM';
-  orb.setAttribute('aria-label', 'Open PHANTOM');
-  orb.innerHTML = '<span class="orb-aura"></span><span class="orb-core">P</span><span class="orb-spark"></span>';
+  orb.title = 'Open PHANTOM maths assistant';
+  orb.setAttribute('aria-label', 'Open PHANTOM maths assistant');
+  orb.innerHTML = '<span class="orb-aura"></span><img class="orb-mark" alt="" src="' + LOGO_URL + '"><span class="orb-spark"></span>';
   root.appendChild(orb);
 
   const panel = document.createElement('section');
   panel.className = 'phantom-panel is-hidden';
-  panel.setAttribute('aria-label', 'PHANTOM assistant');
+  panel.setAttribute('aria-label', 'PHANTOM maths assistant');
   panel.innerHTML =
     '<header class="panel-header">' +
-      '<div class="brand-lockup"><span class="brand-mark">P</span><div><div class="brand-name">PHANTOM</div><div class="brand-subtitle">LOCAL PAGE INTELLIGENCE</div></div></div>' +
+      '<div class="brand-lockup"><span class="brand-mark-wrap"><img class="brand-mark" alt="" src="' + LOGO_URL + '"></span><div><div class="brand-name">PHANTOM</div><div class="brand-subtitle">MATHS INTELLIGENCE</div></div></div>' +
       '<button class="icon-button close-panel" type="button" aria-label="Close panel">×</button>' +
     '</header>' +
-    '<div class="panel-status"><span class="status-dot"></span><span class="status-label">Initialising page scan</span></div>' +
-    '<div class="scan-summary"><div><strong class="question-count">0</strong><span>DETECTED</span></div><div><strong class="solved-count">0</strong><span>SOLVED</span></div></div>' +
-    '<div class="panel-section-title">PAGE QUESTIONS <span class="section-line"></span></div>' +
-    '<div class="question-list"><div class="empty-state">PHANTOM is looking for maths and physics questions on this page.</div></div>' +
+    '<div class="panel-status"><span class="status-dot"></span><span class="status-label">Initialising maths scan</span></div>' +
+    '<div class="scan-summary"><div><strong class="question-count">0</strong><span>QUESTIONS</span></div><div><strong class="solved-count">0</strong><span>SOLVED</span></div></div>' +
+    '<section class="model-card" aria-label="Local maths AI">' +
+      '<div class="model-heading"><div><strong>QWEN MATHS · 1.5B</strong><small class="model-state">Not loaded · local WebGPU</small></div><span class="model-chip">LOCAL</span></div>' +
+      '<div class="model-progress" aria-hidden="true"><span class="model-progress-fill"></span></div>' +
+      '<div class="model-actions"><small class="model-hint">Approx. 1.2 GB one-time model download</small><button class="model-button" type="button">Load AI</button></div>' +
+    '</section>' +
+    '<div class="panel-section-title">DETECTED MATHS <span class="section-line"></span></div>' +
+    '<div class="question-list"><div class="empty-state">PHANTOM is looking for maths problems on this page.</div></div>' +
     '<footer class="panel-footer"><button class="secondary-button scan-toggle" type="button">Pause scanning</button><button class="primary-button rescan-button" type="button">Rescan page <span>↻</span></button></footer>' +
-    '<div class="panel-note">Processing stays in this browser. No paid AI API is used.</div>';
+    '<div class="panel-note">Page text and model inference stay on this device. Open this list when the page is too crowded for a bubble.</div>';
   root.appendChild(panel);
 
   const cardLayer = document.createElement('div');
@@ -63,12 +76,138 @@
   const solvedCount = panel.querySelector('.solved-count');
   const questionList = panel.querySelector('.question-list');
   const scanToggle = panel.querySelector('.scan-toggle');
+  const modelButton = panel.querySelector('.model-button');
+  const modelState = panel.querySelector('.model-state');
+  const modelProgressFill = panel.querySelector('.model-progress-fill');
+  const modelHint = panel.querySelector('.model-hint');
 
   function make(tag, className, text) {
     const element = document.createElement(tag);
     if (className) element.className = className;
     if (typeof text === 'string') element.textContent = text;
     return element;
+  }
+
+  function setModelStatus(message, progress) {
+    modelState.textContent = message;
+    if (Number.isFinite(progress)) {
+      const normalized = progress > 0 && progress <= 1 ? progress * 100 : progress;
+      modelProgressFill.style.width = Math.max(0, Math.min(100, normalized)) + '%';
+    }
+  }
+
+  function failPendingAi(message) {
+    for (const [id, pending] of aiPending.entries()) {
+      aiPending.delete(id);
+      pending.reject(new Error(message));
+    }
+  }
+
+  function handleAiMessage(event) {
+    const data = event.data || {};
+    if (data.type === 'progress') {
+      const progress = Number.isFinite(data.progress) ? data.progress : null;
+      const file = data.file ? String(data.file).split('/').pop() : '';
+      setModelStatus(file ? 'Loading ' + file : 'Downloading / preparing model files', progress);
+      return;
+    }
+
+    if (data.type === 'ready') {
+      state.aiReady = true;
+      state.aiLoading = false;
+      modelButton.disabled = true;
+      modelButton.textContent = 'Ready';
+      modelHint.textContent = 'Model cached locally for future visits';
+      modelProgressFill.style.width = '100%';
+      setModelStatus('Ready · Qwen maths running locally', 100);
+      solveQueuedQuestions();
+      return;
+    }
+
+    if (data.type === 'answer') {
+      const pending = aiPending.get(data.requestId);
+      if (pending) {
+        aiPending.delete(data.requestId);
+        pending.resolve(data.answer);
+      }
+      return;
+    }
+
+    if (data.type === 'error') {
+      const pending = data.requestId ? aiPending.get(data.requestId) : null;
+      if (pending) {
+        aiPending.delete(data.requestId);
+        pending.reject(new Error(data.message || 'The local maths model failed.'));
+        return;
+      }
+      state.aiLoading = false;
+      modelButton.disabled = false;
+      modelButton.textContent = 'Retry load';
+      setModelStatus('Could not load · ' + (data.message || 'Unknown error'));
+      modelHint.textContent = 'Check Edge WebGPU support and available memory';
+    }
+  }
+
+  function ensureAiWorker() {
+    if (aiWorker) return true;
+    try {
+      aiWorker = new Worker(chrome.runtime.getURL('src/ai-worker.bundle.js'), { type: 'module' });
+      aiWorker.addEventListener('message', handleAiMessage);
+      aiWorker.addEventListener('error', () => {
+        state.aiLoading = false;
+        state.aiReady = false;
+        modelButton.disabled = false;
+        modelButton.textContent = 'Retry load';
+        setModelStatus('AI worker stopped unexpectedly');
+        modelHint.textContent = 'Run npm install and npm run build, then reload PHANTOM';
+        failPendingAi('The PHANTOM maths worker stopped unexpectedly.');
+        aiWorker = null;
+      });
+      return true;
+    } catch (error) {
+      setModelStatus('AI runtime not built');
+      modelHint.textContent = 'Run npm install and npm run build, then load the dist folder';
+      modelButton.disabled = false;
+      modelButton.textContent = 'Build required';
+      return false;
+    }
+  }
+
+  function loadAiModel() {
+    if (state.aiReady || state.aiLoading) return;
+    if (!ensureAiWorker()) return;
+    state.aiLoading = true;
+    modelButton.disabled = true;
+    modelButton.textContent = 'Loading…';
+    modelProgressFill.style.width = '4%';
+    modelHint.textContent = 'The first download is large. Keep this tab open.';
+    setModelStatus('Starting local WebGPU model');
+    aiWorker.postMessage({ type: 'load' });
+  }
+
+  function askAi(question) {
+    return new Promise((resolve, reject) => {
+      if (!aiWorker || !state.aiReady) {
+        reject(new Error('Load the Qwen maths model first.'));
+        return;
+      }
+      const requestId = ++aiRequestCounter;
+      aiPending.set(requestId, { resolve, reject });
+      aiWorker.postMessage({ type: 'solve', requestId, question });
+    });
+  }
+
+  function extractFinalAnswer(text) {
+    const lines = String(text || '').split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+    for (let index = lines.length - 1; index >= 0; index -= 1) {
+      const match = lines[index].match(/^(?:\*\*)?final answer(?:\*\*)?\s*[:\-]\s*(.+)$/i);
+      if (match && match[1]) {
+        const answer = match[1].replace(/\*\*/g, '').trim();
+        return answer.length > 72 ? answer.slice(0, 69) + '…' : answer;
+      }
+    }
+    const last = lines.length ? lines[lines.length - 1].replace(/\*\*/g, '') : '';
+    return last.length > 72 ? last.slice(0, 69) + '…' : (last || 'View working');
   }
 
   function setOrbPosition(x, y) {
@@ -87,7 +226,7 @@
   function positionPanel() {
     if (!state.position) return;
     const width = Math.min(360, window.innerWidth - 24);
-    const height = Math.min(470, window.innerHeight - 24);
+    const height = Math.min(540, window.innerHeight - 24);
     let left = state.position.left + 66;
     if (left + width > window.innerWidth - 12) left = state.position.left - width - 12;
     left = Math.max(12, Math.min(window.innerWidth - width - 12, left));
@@ -103,82 +242,143 @@
     panel.classList.toggle('is-hidden', !state.expanded);
     orb.classList.toggle('is-active', state.expanded);
     if (state.expanded) positionPanel();
+    updatePositions();
   }
 
   function createAnswerCard(question, solution, index) {
     const card = make('button', 'answer-card');
     card.type = 'button';
     card.setAttribute('aria-expanded', 'false');
+    card.setAttribute('aria-label', 'PHANTOM answer for question ' + (index + 1));
 
-    const eyebrow = make('span', 'answer-eyebrow', '✦ PHANTOM · Q' + (index + 1));
+    const isAiSolved = solution.status === 'ai-solved';
+    const isSolved = solution.status === 'solved' || isAiSolved;
+    const eyebrow = make('span', 'answer-eyebrow', (isAiSolved ? 'QWEN MATHS' : 'PHANTOM') + ' · Q' + (index + 1));
     const headline = make('span', 'answer-headline');
     const subline = make('span', 'answer-subline');
 
-    if (solution.status === 'solved') {
+    if (isAiSolved) {
+      headline.textContent = solution.answer || 'Solution ready';
+      subline.textContent = 'Local maths reasoning · open for working';
+      card.classList.add('is-solved', 'is-ai-solved');
+    } else if (solution.status === 'solved') {
       headline.textContent = solution.answer;
       subline.textContent = solution.title;
       card.classList.add('is-solved');
     } else {
-      headline.textContent = 'Not solved yet';
-      subline.textContent = 'Open for details';
+      headline.textContent = 'Needs maths reasoning';
+      subline.textContent = 'Open PHANTOM to load the local AI';
       card.classList.add('is-pending');
     }
 
     const details = make('div', 'answer-details');
-    if (solution.status === 'solved') {
-      const formula = make('div', 'answer-formula', solution.formula);
-      details.appendChild(formula);
+    if (isAiSolved) {
+      details.appendChild(make('div', 'answer-ai-text', solution.text));
+    } else if (solution.status === 'solved') {
+      details.appendChild(make('div', 'answer-formula', solution.formula));
       const list = make('ol', 'answer-steps');
-      solution.steps.forEach((step) => list.appendChild(make('li', '', step)));
+      (solution.steps || []).forEach((step) => list.appendChild(make('li', '', step)));
       details.appendChild(list);
     } else {
       details.appendChild(make('p', 'unsupported-copy', solution.reason));
-      details.appendChild(make('p', 'unsupported-copy', 'PHANTOM currently supports selected arithmetic and introductory physics calculations. More methods will be added as the local reasoning engine develops.'));
+      details.appendChild(make('p', 'unsupported-copy', 'Load Qwen Maths to work through questions the formula solver cannot handle.'));
     }
 
     card.append(eyebrow, headline, subline, details);
     card.addEventListener('click', () => {
       const open = card.classList.toggle('is-expanded');
       card.setAttribute('aria-expanded', String(open));
+      updatePositions();
     });
 
     cardLayer.appendChild(card);
-    return { card, question, solution };
-  }
-
-  function positionCard(item) {
-    const element = item.question.element;
-    if (!element || !element.isConnected) {
-      item.card.remove();
-      return;
-    }
-
-    const rect = element.getBoundingClientRect();
-    const cardWidth = item.card.classList.contains('is-expanded') ? 300 : 190;
-    const cardHeight = item.card.classList.contains('is-expanded') ? 210 : 70;
-    let left = rect.right + 12;
-
-    if (left + cardWidth > window.innerWidth - 8) {
-      left = rect.left - cardWidth - 12;
-    }
-    left = Math.max(8, Math.min(window.innerWidth - cardWidth - 8, left));
-
-    let top = rect.top + Math.min(8, rect.height / 4);
-    top = Math.max(8, Math.min(window.innerHeight - cardHeight - 8, top));
-
-    item.card.style.left = left + 'px';
-    item.card.style.top = top + 'px';
+    return card;
   }
 
   function updatePositions() {
-    for (const item of state.cards.values()) positionCard(item);
+    if (!globalThis.PHANTOM_LAYOUT || !state.questions.length) return;
+
+    const questionObstacles = state.questions
+      .filter((item) => item.question.element && item.question.element.isConnected)
+      .map((item) => {
+        const rect = item.question.element.getBoundingClientRect();
+        return {
+          id: item.layoutId,
+          left: rect.left,
+          top: rect.top,
+          right: rect.right,
+          bottom: rect.bottom,
+          width: rect.width,
+          height: rect.height
+        };
+      });
+
+    const obstacles = questionObstacles.slice();
+    if (state.expanded) {
+      const panelRect = panel.getBoundingClientRect();
+      obstacles.push({
+        id: 'panel',
+        left: panelRect.left,
+        top: panelRect.top,
+        right: panelRect.right,
+        bottom: panelRect.bottom,
+        width: panelRect.width,
+        height: panelRect.height
+      });
+    }
+    const orbRect = orb.getBoundingClientRect();
+    obstacles.push({
+      id: 'orb',
+      left: orbRect.left,
+      top: orbRect.top,
+      right: orbRect.right,
+      bottom: orbRect.bottom,
+      width: orbRect.width,
+      height: orbRect.height
+    });
+
+    const items = state.questions.map((item) => {
+      const anchor = item.question.element.getBoundingClientRect();
+      return {
+        id: item.layoutId,
+        anchor: {
+          left: anchor.left,
+          top: anchor.top,
+          right: anchor.right,
+          bottom: anchor.bottom,
+          width: anchor.width,
+          height: anchor.height
+        },
+        width: item.card.classList.contains('is-expanded') ? 286 : 184,
+        height: Math.max(64, item.card.offsetHeight || 68)
+      };
+    });
+
+    const placements = globalThis.PHANTOM_LAYOUT.arrange(
+      items,
+      obstacles,
+      { width: window.innerWidth, height: window.innerHeight },
+      12
+    );
+
+    placements.forEach((placement) => {
+      const item = state.questions.find((candidate) => candidate.layoutId === placement.id);
+      if (!item || !item.card) return;
+      item.card.style.visibility = placement.visible ? 'visible' : 'hidden';
+      item.card.style.pointerEvents = placement.visible ? 'auto' : 'none';
+      item.card.setAttribute('aria-hidden', String(!placement.visible));
+      if (placement.visible) {
+        item.card.style.left = placement.left + 'px';
+        item.card.style.top = placement.top + 'px';
+      }
+    });
   }
 
   function renderQuestionList() {
     questionList.replaceChildren();
     if (!state.questions.length) {
       questionList.appendChild(make('div', 'empty-state',
-        'No supported maths or physics questions detected yet. Try a worksheet or a page containing a calculation.'));
+        'No maths questions detected yet. Try a worksheet with equations, calculations or word problems.'));
       return;
     }
 
@@ -187,39 +387,100 @@
       row.type = 'button';
       const number = make('span', 'question-number', String(index + 1).padStart(2, '0'));
       const copy = make('span', 'question-copy');
+      const label = item.solution.status === 'solved' || item.solution.status === 'ai-solved'
+        ? item.solution.answer
+        : (item.aiQueued ? 'Qwen is working through this…' : 'Detected · maths AI needed');
       copy.appendChild(make('strong', '', item.question.text.length > 62 ? item.question.text.slice(0, 59) + '…' : item.question.text));
-      copy.appendChild(make('small', '', item.solution.status === 'solved' ? item.solution.answer : 'Detected · awaiting a supported method'));
+      copy.appendChild(make('small', '', label));
       row.append(number, copy, make('span', 'row-arrow', '↗'));
       row.addEventListener('click', () => {
-        item.question.element.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        const card = item.card;
-        const open = card.classList.toggle('is-expanded');
-        card.setAttribute('aria-expanded', String(open));
-        updatePositions();
+        if (item.question.element && item.question.element.isConnected) {
+          item.question.element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+        if (item.card) {
+          item.card.classList.add('is-expanded');
+          item.card.setAttribute('aria-expanded', 'true');
+          updatePositions();
+        }
       });
       questionList.appendChild(row);
     });
   }
 
   function updateSummary() {
-    const solved = state.questions.filter((item) => item.solution.status === 'solved').length;
+    const solved = state.questions.filter((item) =>
+      item.solution.status === 'solved' || item.solution.status === 'ai-solved'
+    ).length;
     questionCount.textContent = String(state.questions.length);
     solvedCount.textContent = String(solved);
     statusLabel.textContent = state.paused ? 'Scanning paused' :
-      (state.questions.length ? 'Page analysis complete' : 'Monitoring this page');
+      (state.questions.length ? 'Maths scan complete' : 'Monitoring this page');
     panel.querySelector('.status-dot').classList.toggle('is-paused', state.paused);
     renderQuestionList();
+  }
+
+  async function solveQueuedQuestions() {
+    if (!state.aiReady || state.aiQueueRunning || state.paused) return;
+    state.aiQueueRunning = true;
+    try {
+      while (state.aiReady && !state.paused) {
+        const item = state.questions.find((candidate) =>
+          candidate.solution.status === 'unsupported' && !candidate.aiQueued
+        );
+        if (!item) break;
+
+        item.aiQueued = true;
+        const index = state.questions.indexOf(item);
+        setModelStatus('Solving question ' + (index + 1) + ' locally');
+        updateSummary();
+        try {
+          const answer = await askAi(item.question.text);
+          item.solution = {
+            status: 'ai-solved',
+            title: 'Qwen maths reasoning',
+            answer: extractFinalAnswer(answer),
+            text: answer
+          };
+          if (item.card) item.card.remove();
+          item.card = createAnswerCard(item.question, item.solution, index);
+          updateSummary();
+          updatePositions();
+        } catch (error) {
+          item.solution = { status: 'unsupported', reason: error.message || 'The local model could not solve this question.' };
+          item.aiFailed = true;
+          if (item.card) item.card.remove();
+          item.card = createAnswerCard(item.question, item.solution, index);
+          updateSummary();
+          updatePositions();
+        } finally {
+          item.aiQueued = false;
+        }
+      }
+    } finally {
+      state.aiQueueRunning = false;
+      if (state.aiReady) setModelStatus('Ready · Qwen maths running locally', 100);
+    }
   }
 
   function scanPage() {
     if (!state.enabled || state.paused) return;
 
+    const previous = new Map(state.questions.map((item) => [item.question.text.toLowerCase(), item]));
     const detected = globalThis.PHANTOM_DETECTOR.scan(document);
     const next = [];
 
     for (const question of detected) {
-      const solution = globalThis.PHANTOM_SOLVER.solve(question.text);
-      next.push({ question, solution, card: null });
+      const key = question.text.toLowerCase();
+      const existing = previous.get(key);
+      const item = existing || {
+        question,
+        solution: globalThis.PHANTOM_SOLVER.solve(question.text),
+        aiQueued: false,
+        aiFailed: false
+      };
+      item.question = question;
+      item.layoutId = next.length + 1;
+      next.push(item);
     }
 
     cardLayer.replaceChildren();
@@ -227,13 +488,13 @@
     state.questions = next;
 
     next.forEach((item, index) => {
-      const created = createAnswerCard(item.question, item.solution, index);
-      item.card = created.card;
+      item.card = createAnswerCard(item.question, item.solution, index);
       state.cards.set(item.question.element, item);
     });
 
     updateSummary();
     updatePositions();
+    solveQueuedQuestions();
   }
 
   let scanTimer = null;
@@ -248,6 +509,7 @@
     if (state.enabled) scheduleScan();
   }
 
+  modelButton.addEventListener('click', loadAiModel);
   orb.addEventListener('click', () => {
     if (!state.dragging) togglePanel();
   });
@@ -265,6 +527,7 @@
       statusLabel.textContent = 'Scanning paused';
     } else {
       scanPage();
+      solveQueuedQuestions();
     }
     updateSummary();
   });

@@ -138,6 +138,16 @@
       if (pending) {
         aiPending.delete(data.requestId);
         pending.reject(new Error(data.message || 'The local maths model failed.'));
+        state.aiReady = false;
+        state.aiLoading = false;
+        modelButton.disabled = false;
+        modelButton.textContent = 'Restart AI';
+        setModelStatus('Inference stopped · ' + (data.message || 'Maths model error'));
+        modelHint.textContent = 'A GPU error may mean memory pressure. Reload the model before trying again.';
+        if (aiWorker) {
+          aiWorker.terminate();
+          aiWorker = null;
+        }
         return;
       }
       state.aiLoading = false;
@@ -517,7 +527,9 @@
   panel.querySelector('.close-panel').addEventListener('click', () => togglePanel(false));
   panel.querySelector('.rescan-button').addEventListener('click', () => {
     statusLabel.textContent = 'Scanning page…';
+    state.questions.forEach((item) => { item.aiFailed = false; });
     scanPage();
+    solveQueuedQuestions();
   });
 
   scanToggle.addEventListener('click', () => {

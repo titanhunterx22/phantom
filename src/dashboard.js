@@ -11,7 +11,45 @@ function progress(v,label){if(Number.isFinite(v)){$('#progress-fill').style.widt
 function renderAi(){const label=modelLabel(),installed=Boolean(data.mathModelInstalled||data.phantomAiState==='ready');$('#ai-pill').textContent=label;$('#ai-status').textContent=label;$('#model-status').textContent=label;$('#side-ai-status').textContent=label;$('#nav-ai-dot').classList.toggle('good',label==='AI ready');$('#side-ai-light').classList.toggle('good',label==='AI ready');$('#model-light').classList.toggle('good',label==='AI ready');$('#system-pill').textContent=!data.enabled?'Assistant disabled':label==='AI ready'?'All systems ready':'Assistant enabled';$('#system-pill').classList.toggle('good',data.enabled&&label==='AI ready');const b=$('#install-ai');b.disabled=aiLoading||aiReady;b.innerHTML=aiLoading?'Working…':installed?'Start Maths AI <span>↗</span>':'Install Maths AI <span>↓</span>';$('#ai-action-title').textContent=aiLoading?'Preparing your local maths AI':installed?'Your model is installed':'Install your maths AI';$('#ai-action-copy').textContent=aiLoading?'PHANTOM is preparing the model or downloading missing files. Keep this dashboard open.':installed?'The model files are cached in Edge. Start the model here whenever you need it.':'The first download is approximately 1.2 GB and is stored in Edge’s local cache.';if(!aiLoading)progress(label==='AI ready'?100:0,label==='AI ready'?'Model loaded and ready':installed?'Installed · ready to start':'Ready to install')}
 function empty(title,copy){const e=document.createElement('div');e.className='empty';const i=document.createElement('i');i.textContent='∑';const b=document.createElement('b');b.textContent=title;const s=document.createElement('small');s.textContent=copy;e.append(i,b,s);return e}
 function questionRow(item,index,full){const row=document.createElement(full?'article':'div');row.className=full?'activity-question':'preview-row';const n=document.createElement('span');n.className=full?'activity-num':'q-index';n.textContent=String(index+1).padStart(2,'0');const copy=document.createElement('div');const status=item.status||'detected';const solved=status==='solved'||status==='ai-solved';const badge=document.createElement('span');badge.className=full?'q-status'+(solved?' solved':''):'q-result';badge.textContent=full?(status==='ai-solved'?'QWEN SOLVED':solved?'SOLVED':status==='unsupported'?'NEEDS AI':'DETECTED'):(solved?'Solved':'Detected');if(full){copy.className='activity-text';copy.textContent=item.text||'Question text unavailable'}else{copy.className='q-copy';const b=document.createElement('b');b.textContent=item.text||'Maths question';const s=document.createElement('small');s.textContent=item.answer||(status==='unsupported'?'Waiting for maths reasoning':'Detected on latest page');copy.append(b,s)}row.append(n,copy,badge);if(full&&(item.answer||item.detail)){const d=document.createElement('div');d.className='answer-detail';d.textContent=item.answer||item.detail;row.append(d)}return row}
-function renderActivity(){const scan=data.phantomDashboard,items=scan&&Array.isArray(scan.questions)?scan.questions:[],detected=scan&&Number.isFinite(scan.detectedCount)?scan.detectedCount:items.length,solved=scan&&Number.isFinite(scan.solvedCount)?scan.solvedCount:items.filter(x=>x.status==='solved'||x.status==='ai-solved').length;$('#detected').textContent=detected||0;$('#solved').textContent=solved||0;$('#scan-time').textContent=time(scan&&scan.lastScanAt);$('#scan-page').textContent=scan&&scan.pageTitle?scan.pageTitle.slice(0,34):'No page scanned yet';$('#last-updated').textContent=relative(scan&&scan.lastScanAt);$('#nav-count').textContent=detected||0;$('#activity-title').textContent=scan&&scan.pageTitle?scan.pageTitle:'No page scan recorded';$('#activity-url').textContent=scan&&scan.pageUrl?scan.pageUrl:'Visit a maths webpage to start.';$('#activity-time').textContent=date(scan&&scan.lastScanAt);const p=$('#preview'),a=$('#all-questions');p.replaceChildren();a.replaceChildren();if(!items.length){p.append(empty('No maths activity yet','Visit a page with maths questions. PHANTOM will show the latest scan here.'));a.append(empty('No questions to show','Detected questions will appear here after PHANTOM scans a page.'));return}items.slice(0,5).forEach((x,i)=>p.append(questionRow(x,i,false)));items.forEach((x,i)=>a.append(questionRow(x,i,true))}
+function renderActivity() {
+  const scan = data.phantomDashboard || {};
+  const items = Array.isArray(scan.questions) ? scan.questions : [];
+  const detected = Number.isFinite(scan.detectedCount) ? scan.detectedCount : items.length;
+  const solved = Number.isFinite(scan.solvedCount)
+    ? scan.solvedCount
+    : items.filter(function (item) {
+        return item.status === 'solved' || item.status === 'ai-solved';
+      }).length;
+
+  $('#detected').textContent = String(detected);
+  $('#solved').textContent = String(solved);
+  $('#scan-time').textContent = time(scan.lastScanAt);
+  $('#scan-page').textContent = scan.pageTitle ? scan.pageTitle.slice(0, 34) : 'No page scanned yet';
+  $('#last-updated').textContent = relative(scan.lastScanAt);
+  $('#nav-count').textContent = String(detected);
+  $('#activity-title').textContent = scan.pageTitle || 'No page scan recorded';
+  $('#activity-url').textContent = scan.pageUrl || 'Visit a maths webpage to start.';
+  $('#activity-time').textContent = date(scan.lastScanAt);
+
+  const preview = $('#preview');
+  const all = $('#all-questions');
+  preview.replaceChildren();
+  all.replaceChildren();
+
+  if (!items.length) {
+    preview.append(empty('No maths activity yet', 'Visit a page with maths questions. Your latest scan will appear here.'));
+    all.append(empty('No questions to show', 'Detected questions will appear here after PHANTOM scans a page.'));
+    return;
+  }
+
+  items.slice(0, 5).forEach(function (item, index) {
+    preview.append(questionRow(item, index, false));
+  });
+  items.forEach(function (item, index) {
+    all.append(questionRow(item, index, true));
+  });
+}
+
 function renderSettings(){$('#setting-enabled').checked=Boolean(data.enabled);$('#setting-auto').checked=Boolean(data.autoAnswers);$('#setting-bubbles').checked=data.showAnswerBubbles!==false;$('#detect-status').textContent=data.enabled?'Scanning enabled for new pages':'Page assistant disabled';$('#detect-light').classList.toggle('good',Boolean(data.enabled))}
 function render(){renderActivity();renderAi();renderSettings()}
 function navigate(name){if(!['overview','questions','ai','settings'].includes(name))name='overview';$$('.page').forEach(p=>p.classList.toggle('visible',p.dataset.section===name));$$('.nav').forEach(b=>b.classList.toggle('active',b.dataset.page===name));$('#crumb').textContent=name==='ai'?'Local AI':name==='questions'?'Maths activity':name==='settings'?'Settings':'Overview';if(location.hash!=='#'+name)history.replaceState(null,'','#'+name)}

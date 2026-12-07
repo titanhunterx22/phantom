@@ -2,7 +2,7 @@
   'use strict';
 
   const QUESTION_WORDS = /\b(calculate|work out|solve|find|determine|evaluate|simplify|expand|factorise|factorize|differentiate|integrate|derive|prove|show that|rearrange|substitute|estimate|round|convert|percentage|percent|ratio|fraction|decimal|mean|median|mode|probability|area|perimeter|volume|surface area|circumference|angle|gradient|slope|sequence|nth term|function|coordinate|graph|inequality|simultaneous|quadratic|indices|standard form|significant figures|bounds|trigonometry|sine|cosine|tangent|hypotenuse|equation|expression|how far|how much|how fast|average speed|work done|force|acceleration|velocity|distance|energy|mass|weight|kinetic|potential energy)\b/i;
-  const UNIT_OR_MATH = /(?:\d|[=+\\-×÷^])\s*(?:kg|g|m|cm|km|s|sec|n|j|\\/|×|÷)?/i;
+  const UNIT_OR_MATH = /(?:\d|[=+\-×÷^])\s*(?:kg|g|m|cm|km|s|sec|n|j|\/|×|÷)?/i;
 
   function visible(element) {
     if (!element || !element.isConnected) return false;
@@ -22,7 +22,7 @@
     if (!text || text.length < 12 || text.length > 700) return false;
     const hasNumber = /\d/.test(text);
     const hasMathLanguage = QUESTION_WORDS.test(text);
-    const hasEquationShape = /\?/.test(text) && /[=+\\-×÷^]/.test(text);
+    const hasEquationShape = /\?/.test(text) && /[=+\-×÷^]/.test(text);
     return hasNumber && (hasMathLanguage || hasEquationShape) && UNIT_OR_MATH.test(text);
   }
 

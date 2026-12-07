@@ -30,14 +30,10 @@ function ensureWorker() {
 
   nextWorker.addEventListener('message', (event) => {
     const data = event.data || {};
-    if (['ready', 'starting', 'progress', 'error'].includes(data.type)) {
-      const aiState = data.type === 'error' && data.stage === 'solve' ? 'ready' : data.type;
-      const update = { phantomAiState: aiState, phantomAiUpdatedAt: Date.now() };
-      if (data.type === 'error' && data.stage !== 'solve') update.phantomAiError = String(data.message || 'Local AI error');
-      if (data.type === 'ready') update.phantomAiError = '';
-      chrome.storage.local.set(update);
-    }
     if (data.clientId) connectedClients.add(data.clientId);
+
+    // Offscreen documents only have the runtime extension API. Send status
+    // through runtime messaging; the service worker owns persistent storage.
     chrome.runtime.sendMessage({
       target: 'phantom-ai-client',
       ...data
@@ -47,8 +43,11 @@ function ensureWorker() {
   });
 
   nextWorker.addEventListener('error', (event) => {
-    const message = event && event.message
-      ? event.message
+    const parts = [];
+    if (event && event.message) parts.push(event.message);
+    if (event && event.filename) parts.push(event.filename + ':' + (event.lineno || 0) + ':' + (event.colno || 0));
+    const message = parts.length
+      ? parts.join(' · ')
       : 'The bundled PHANTOM maths worker could not start.';
     notifyAll('error', { stage: 'worker', message });
     nextWorker.terminate();

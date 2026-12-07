@@ -19,6 +19,9 @@ assert.ok(background.includes("chrome.offscreen.createDocument"), 'background mu
 assert.ok(background.includes("reasons: ['WORKERS']"), 'offscreen document must be created for its bundled worker');
 assert.ok(host.includes("chrome.runtime.getURL('src/ai-worker.bundle.js')"), 'extension-owned host must load the bundled worker');
 assert.ok(host.includes("new Worker("), 'the dedicated worker must be created inside the extension host');
+assert.ok(!host.includes('chrome.storage'), 'offscreen host must not call extension storage APIs');
+assert.ok(background.includes('persistAiStatus(message, sender)'), 'background service worker must persist AI status events');
+assert.ok(dashboard.includes("id=\"ai-error\"") || dashboard.includes("$('#ai-error')"), 'dashboard must expose model startup errors');
 assert.ok(!content.includes('new Worker('), 'a webpage content script must never create the extension worker directly');
 assert.ok(worker.includes("@huggingface/transformers"), 'the bundled worker source must include the local inference runtime');
 assert.ok(fs.existsSync(path.join(root, 'src/ai-host.html')), 'the static offscreen HTML file must be packaged');

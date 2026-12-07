@@ -4,7 +4,7 @@ PHANTOM is a maths-focused, local-first browser extension for Microsoft Edge. It
 
 ORACLE remains the general-purpose assistant. PHANTOM is deliberately focused on mathematics.
 
-## Current build: 0.3.1
+## Current build: 0.4.1
 
 - Floating draggable PHANTOM bubble with an original monochrome mask mark.
 - Redesigned glass-dark assistant panel and matching popup.
@@ -13,7 +13,7 @@ ORACLE remains the general-purpose assistant. PHANTOM is deliberately focused on
 - Existing deterministic calculations remain the first choice for supported expressions and formula questions.
 - Optional local Qwen maths reasoning for questions the deterministic solver cannot handle.
 - First-run AI installation directly from the PHANTOM panel, with download progress, Edge Cache Storage reuse and local storage checks.
-- An internal offscreen extension document owns the WebGPU worker, so the webpage content script never tries to start a cross-origin extension worker.
+- An internal offscreen extension document owns the WebGPU worker, so the webpage content script never tries to start a cross-origin extension worker. The host relays progress through runtime messages; persistent AI status is written by the service worker.
 - Repeat visits can start the already-cached model without downloading it again.
 - Local model download controls and progress display.
 
@@ -29,7 +29,7 @@ You do not need Node.js or a terminal to install the normal PHANTOM download.
 6. If you already loaded an older PHANTOM folder, remove that old entry first.
 7. Select **Load unpacked** and choose the extracted PHANTOM-Edge folder (the folder containing manifest.json).
 
-The downloaded package already includes the bundled local AI runtime and its internal WebGPU host. You do not need to run npm install or npm run build. After a new repository update, download the newest successful PHANTOM-Edge artifact and load that folder in Edge.
+The downloaded package already includes the bundled local AI runtime and its internal WebGPU host. If initialisation fails, the dashboard displays the exact startup error so it can be diagnosed. You do not need to run npm install or npm run build. After a new repository update, download the newest successful PHANTOM-Edge artifact and load that folder in Edge.
 
 For developers who want to build from source, install Node.js 22.12 or later, then run npm install followed by npm run build. The generated extension is in dist/.
 

@@ -187,8 +187,8 @@
       row.type = 'button';
       const number = make('span', 'question-number', String(index + 1).padStart(2, '0'));
       const copy = make('span', 'question-copy');
-      copy.appendChild(make('strong', '', item.solution.status === 'solved' ? item.solution.answer : 'Awaiting solver'));
-      copy.appendChild(make('small', '', item.solution.title || 'Detected question'));
+      copy.appendChild(make('strong', '', item.question.text.length > 62 ? item.question.text.slice(0, 59) + '…' : item.question.text));
+      copy.appendChild(make('small', '', item.solution.status === 'solved' ? item.solution.answer : 'Detected · awaiting a supported method'));
       row.append(number, copy, make('span', 'row-arrow', '↗'));
       row.addEventListener('click', () => {
         item.question.element.scrollIntoView({ behavior: 'smooth', block: 'center' });

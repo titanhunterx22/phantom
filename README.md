@@ -32,6 +32,7 @@ For changes pulled from GitHub, return to edge://extensions and select Reload on
 The deterministic solver currently supports:
 
 - Arithmetic expressions with brackets and the operators +, -, *, / and ^.
+- Linear equations in one unknown, such as 2x + 3 = 11 (nonlinear equations are explicitly left unsupported).
 - Work done: W = F × d.
 - Average speed: v = d ÷ t.
 - Force: F = m × a.

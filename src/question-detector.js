@@ -21,8 +21,9 @@
   function isQuestion(text) {
     if (!text || text.length < 12 || text.length > 700) return false;
     const hasNumber = /\d/.test(text);
-    const hasQuestionShape = /\?/.test(text) || QUESTION_WORDS.test(text);
-    return hasNumber && hasQuestionShape && UNIT_OR_MATH.test(text);
+    const hasMathOrPhysicsLanguage = QUESTION_WORDS.test(text);
+    const hasEquationShape = /\?/.test(text) && /[=+\-×÷^]/.test(text);
+    return hasNumber && (hasMathOrPhysicsLanguage || hasEquationShape) && UNIT_OR_MATH.test(text);
   }
 
   function scan(root) {
@@ -32,6 +33,9 @@
 
     for (const element of nodes) {
       if (!visible(element)) continue;
+      const tag = element.tagName.toLowerCase();
+      const classAndId = String(element.className || '') + ' ' + String(element.id || '');
+      if (tag === 'div' && element.children.length > 2 && !/question|problem/i.test(classAndId)) continue;
       const text = normalize(element.innerText || element.textContent);
       if (!isQuestion(text)) continue;
 

@@ -169,14 +169,14 @@
         modelButton.disabled = false;
         modelButton.textContent = 'Retry load';
         setModelStatus('AI worker stopped unexpectedly');
-        modelHint.textContent = 'Run npm install and npm run build, then reload PHANTOM';
+        modelHint.textContent = 'Download the latest PHANTOM-Edge package from GitHub Actions and load its extracted folder.';
         failPendingAi('The PHANTOM maths worker stopped unexpectedly.');
         aiWorker = null;
       });
       return true;
     } catch (error) {
       setModelStatus('AI runtime not built');
-      modelHint.textContent = 'Run npm install and npm run build, then load the dist folder';
+      modelHint.textContent = 'Install the ready-built PHANTOM-Edge package from the repository Actions page.';
       modelButton.disabled = false;
       modelButton.textContent = 'Build required';
       return false;

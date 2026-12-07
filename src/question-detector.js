@@ -7,7 +7,7 @@
   function visible(element) {
     if (!element || !element.isConnected) return false;
     if (element.closest('#phantom-extension-root')) return false;
-    if (element.closest('script, style, noscript, input, textarea, select, button, [contenteditable="true"]')) return false;
+    if (element.closest('script, style, noscript, input, textarea, select, button, [contenteditable]:not([contenteditable="false"]), [role="textbox"]')) return false;
     const style = window.getComputedStyle(element);
     if (style.display === 'none' || style.visibility === 'hidden') return false;
     const rect = element.getBoundingClientRect();

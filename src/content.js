@@ -60,7 +60,7 @@
     '<section class="model-card" aria-label="Local maths AI">' +
       '<div class="model-heading"><div><strong>QWEN MATHS · 1.5B</strong><small class="model-state">Checking local install…</small></div><span class="model-chip">LOCAL</span></div>' +
       '<div class="model-progress" aria-hidden="true"><span class="model-progress-fill"></span></div>' +
-      '<div class="model-actions"><small class="model-hint">Downloads once and stays in Edge's local model cache</small><button class="model-button" type="button" disabled>Checking…</button></div>' +
+      '<div class="model-actions"><small class="model-hint">Downloads once and stays in Edge browser cache</small><button class="model-button" type="button" disabled>Checking…</button></div>' +
     '</section>' +
     '<div class="panel-section-title">DETECTED MATHS <span class="section-line"></span></div>' +
     '<div class="question-list"><div class="empty-state">PHANTOM is looking for maths problems on this page.</div></div>' +

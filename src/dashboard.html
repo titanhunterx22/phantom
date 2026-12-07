@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#090b10"><title>PHANTOM Dashboard</title><link rel="stylesheet" href="dashboard.css"></head>
+<body><div class="shell"><aside class="sidebar">
+<a class="brand" href="#overview"><span class="brand-icon"><img src="../assets/phantom-mark.svg" alt=""></span><span><b>PHANTOM</b><small>MATHS INTELLIGENCE</small></span></a>
+<div class="nav-label">WORKSPACE</div><nav>
+<button class="nav active" data-page="overview"><i>⌂</i>Overview</button>
+<button class="nav" data-page="questions"><i>∑</i>Maths activity <small id="nav-count">0</small></button>
+<button class="nav" data-page="ai"><i>✧</i>Local AI <em id="nav-ai-dot"></em></button>
+<button class="nav" data-page="settings"><i>⚙</i>Settings</button></nav>
+<div class="sidebar-bottom"><div class="model-mini"><img src="../assets/phantom-mark.svg" alt=""><span><b>QWEN MATHS</b><small id="side-ai-status">Checking local model</small></span><i id="side-ai-light"></i></div><small class="local-caption"><i></i> Runs locally on this device</small></div>
+</aside>
+<main class="main"><header class="topbar"><div>PHANTOM <span>/</span> <b id="crumb">Overview</b></div><div class="top-actions"><small>VERSION 0.4.0</small><button id="refresh" aria-label="Refresh dashboard" title="Refresh">↻</button></div></header>
+<div class="content">
+<section class="page visible" data-section="overview">
+<div class="heading"><div><label>YOUR MATHS WORKSPACE</label><h1>Control centre<span>.</span></h1><p>See what PHANTOM has detected, manage your local maths AI and tune how it works.</p></div><div class="heading-icon"><img src="../assets/phantom-mark.svg" alt=""></div></div>
+<div class="hero"><div class="hero-copy"><small><i></i> PRIVATE BY DESIGN · LOCAL INFERENCE</small><h2>Make every<br><em>problem solvable.</em></h2><p>PHANTOM handles maths on the pages you visit. Its specialist Qwen model runs on your device — no paid API or separate AI app.</p><div><button class="primary" data-goto="ai">Manage Maths AI <span>↗</span></button><button class="quiet" data-goto="questions">View activity</button></div></div><div class="hero-art"><div class="orbit"></div><div class="orbit orbit-two"></div><div class="logo-disc"><img src="../assets/phantom-mark.svg" alt=""></div><span class="math math-one">x² + y²</span><span class="math math-two">∑ f(x)</span></div></div>
+<div class="section-title"><div><label>AT A GLANCE</label><h2>Activity overview</h2></div><small id="last-updated">Waiting for first scan</small></div>
+<div class="stats"><article class="stat"><span>∑</span><small>QUESTIONS DETECTED</small><b id="detected">0</b><em>On the latest scanned page</em></article><article class="stat"><span>✓</span><small>QUESTIONS SOLVED</small><b id="solved">0</b><em>Using PHANTOM or Qwen</em></article><article class="stat"><span>◷</span><small>LAST PAGE SCAN</small><b class="time" id="scan-time">—</b><em id="scan-page">No page scanned yet</em></article><article class="stat"><span>✧</span><small>MATHS AI</small><b class="ai-stat" id="ai-status">Not installed</b><em>Qwen2.5-Math · 1.5B</em></article></div>
+<div class="columns"><section class="panel"><div class="panel-head"><div><label>LATEST ACTIVITY</label><h3>Recent maths questions</h3></div><button class="link" data-goto="questions">See all ↗</button></div><div id="preview" class="preview"></div></section>
+<section class="panel"><div class="panel-head"><div><label>SYSTEM STATUS</label><h3>Your assistant</h3></div><span class="pill" id="system-pill">Checking</span></div>
+<div class="system-row"><i>◈</i><span><b>Page detection</b><small id="detect-status">Checking settings</small></span><em id="detect-light"></em></div>
+<div class="system-row"><i>✧</i><span><b>Qwen maths model</b><small id="model-status">Not installed</small></span><em id="model-light"></em></div>
+<div class="system-row"><i>⌁</i><span><b>Privacy mode</b><small>Questions and inference stay on this device</small></span><em class="good"></em></div>
+<button class="secondary full" data-goto="settings">Configure PHANTOM <span>→</span></button></section></div>
+</section>
+<section class="page" data-section="questions"><div class="heading compact"><div><label>PAGE INTELLIGENCE</label><h1>Maths activity<span>.</span></h1><p>Your latest detected questions and the solutions PHANTOM has generated locally.</p></div><button class="secondary" id="clear-activity">Clear activity</button></div>
+<section class="panel scan-card"><div><label>LATEST SCANNED PAGE</label><h2 id="activity-title">No page scan recorded</h2><p id="activity-url">Visit a maths webpage to start.</p></div><div><b id="activity-time">—</b><small>LAST SCAN</small></div></section><div id="all-questions" class="all-questions"></div></section>
+<section class="page" data-section="ai"><div class="heading compact"><div><label>ON-DEVICE INFERENCE</label><h1>Local Maths AI<span>.</span></h1><p>Install and manage the specialist maths model directly from PHANTOM.</p></div><span class="local-tag"><i></i> LOCAL ONLY</span></div>
+<section class="ai-card"><div class="ai-heading"><div class="ai-icon"><img src="../assets/phantom-mark.svg" alt=""></div><div><label>SPECIALIST REASONING MODEL</label><h2>Qwen2.5-Math <span>1.5B</span></h2><p>Mathematical reasoning for problems the built-in solver cannot handle.</p></div><span class="pill" id="ai-pill">Not installed</span></div>
+<div class="specs"><div><small>MODEL SIZE</small><b>1.5 billion parameters</b></div><div><small>QUANTISATION</small><b>Q4F16</b></div><div><small>ACCELERATION</small><b>WebGPU</b></div><div><small>INFERENCE</small><b>On this device</b></div></div>
+<div class="progress-copy"><b id="progress-label">Ready to install</b><span id="progress-percent">0%</span></div><div class="progress"><i id="progress-fill"></i></div>
+<div class="ai-bottom"><div><b id="ai-action-title">Install your maths AI</b><small id="ai-action-copy">First download is approximately 1.2 GB and is stored in Edge's local cache.</small></div><button class="primary" id="install-ai">Install Maths AI <span>↓</span></button></div></section>
+<div class="columns ai-columns"><section class="panel"><label>HOW IT WORKS</label><h3>All inside PHANTOM</h3><div class="steps"><p><b>01</b><span><strong>Download once</strong><small>PHANTOM fetches model files and stores them in Edge's local cache.</small></span></p><p><b>02</b><span><strong>Run locally</strong><small>Maths questions are processed on your device with WebGPU.</small></span></p><p><b>03</b><span><strong>Reuse the model</strong><small>Future sessions can start from cached files without another full download.</small></span></p></div></section><section class="panel"><label>MODEL NOTES</label><h3>Designed for mathematics</h3><p class="body-copy">Qwen Maths is intended for mathematical reasoning rather than general chat. ORACLE remains your general-purpose assistant; PHANTOM concentrates on maths.</p><div class="note">ⓘ Model answers can still contain mistakes. Check important calculations and working.</div></section></div></section>
+<section class="page" data-section="settings"><div class="heading compact"><div><label>PREFERENCES</label><h1>Settings<span>.</span></h1><p>Control how PHANTOM behaves while you browse.</p></div></div>
+<section class="panel settings"><label>PAGE ASSISTANT</label><h3>Detection & answers</h3>
+<label class="setting"><i>◉</i><span><b>Enable PHANTOM</b><small>Show the floating assistant and scan webpages for maths questions.</small></span><input id="setting-enabled" type="checkbox"><em></em></label>
+<label class="setting"><i>✧</i><span><b>Automatic AI solving</b><small>Let Qwen solve unsupported questions when the local model is ready.</small></span><input id="setting-auto" type="checkbox"><em></em></label>
+<label class="setting"><i>▣</i><span><b>Show answer bubbles</b><small>Place compact answers beside questions when there is room.</small></span><input id="setting-bubbles" type="checkbox"><em></em></label></section>
+<section class="panel settings"><label>PRIVACY & STORAGE</label><h3>Local by default</h3>
+<div class="privacy-row"><i>⌂</i><span><b>Page analysis</b><small>Visible page text is checked locally by the extension.</small></span><strong>ON DEVICE</strong></div>
+<div class="privacy-row"><i>▤</i><span><b>Model cache</b><small>Qwen files are stored in Edge's browser cache and may be removed by storage cleanup.</small></span><strong>LOCAL</strong></div>
+<div class="privacy-row"><i>⇧</i><span><b>Model download</b><small>Initial model files are fetched from Hugging Face. No paid inference API is used.</small></span><strong>DOWNLOAD ONLY</strong></div></section>
+<div class="settings-bottom"><small id="settings-feedback">Changes save automatically.</small><button class="quiet" id="reset-settings">Restore defaults</button></div></section>
+<footer class="footer"><span>PHANTOM · MATHS INTELLIGENCE</span><span>LOCAL-FIRST · EDGE EXTENSION</span></footer>
+</div></main></div><script src="dashboard.js"></script></body></html>

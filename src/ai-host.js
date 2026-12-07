@@ -30,6 +30,13 @@ function ensureWorker() {
 
   nextWorker.addEventListener('message', (event) => {
     const data = event.data || {};
+    if (['ready', 'starting', 'progress', 'error'].includes(data.type)) {
+      const aiState = data.type === 'error' && data.stage === 'solve' ? 'ready' : data.type;
+      const update = { phantomAiState: aiState, phantomAiUpdatedAt: Date.now() };
+      if (data.type === 'error' && data.stage !== 'solve') update.phantomAiError = String(data.message || 'Local AI error');
+      if (data.type === 'ready') update.phantomAiError = '';
+      chrome.storage.local.set(update);
+    }
     if (data.clientId) connectedClients.add(data.clientId);
     chrome.runtime.sendMessage({
       target: 'phantom-ai-client',

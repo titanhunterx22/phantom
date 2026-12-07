@@ -3,6 +3,7 @@
 const DEFAULT_SETTINGS = {
   enabled: true,
   autoAnswers: true,
+  showAnswerBubbles: true,
   orbPosition: null
 };
 

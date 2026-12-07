@@ -33,6 +33,7 @@ jobs:
           node --check src/content.js
           node --check src/ai-worker.js
           node --check src/ai-host.js
+          node --check src/dashboard.js
           node --check scripts/build.mjs
           node --check src/popup.js
           node --check tests/solver.test.js
@@ -48,6 +49,9 @@ jobs:
           test -f dist/src/ai-worker.bundle.js
           test -f dist/src/ai-host.html
           test -f dist/src/ai-host.js
+          test -f dist/src/dashboard.html
+          test -f dist/src/dashboard.css
+          test -f dist/src/dashboard.js
           test -f dist/assets/phantom-mark.svg
           test $(wc -c < dist/src/ai-worker.bundle.js) -gt 1000000
       - name: Upload ready-to-install Edge package

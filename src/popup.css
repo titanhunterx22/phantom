@@ -39,3 +39,6 @@ input { accent-color: #dfe1e5; width: 17px; height: 17px; }
 .status { display: flex; align-items: center; gap: 8px; margin-top: 15px; color: #b9bbc2; font-size: 10px; }
 .status-icon { color: #d9dbe0; }
 .privacy { margin: 17px 0 0; color: #777b84; font-size: 9px; line-height: 1.5; }
+.dashboard-link{display:flex;align-items:center;justify-content:space-between;margin-top:15px;padding:12px 13px;border:1px solid rgba(255,255,255,.16);border-radius:11px;color:#f2f3f5;background:linear-gradient(135deg,rgba(255,255,255,.11),rgba(255,255,255,.045));text-decoration:none;font-size:11px;font-weight:750;transition:.18s ease}
+.dashboard-link:hover{border-color:rgba(255,255,255,.3);background:rgba(255,255,255,.1);transform:translateY(-1px)}
+.dashboard-link span:last-child{color:#b7bbc5;font-size:15px}

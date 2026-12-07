@@ -11,6 +11,8 @@ const content = read('src/content.js');
 const background = read('src/background.js');
 const host = read('src/ai-host.js');
 const worker = read('src/ai-worker.js');
+const dashboard = read('src/dashboard.js');
+const dashboardHtml = read('src/dashboard.html');
 
 assert.ok(manifest.permissions.includes('offscreen'), 'manifest must grant the internal offscreen document permission');
 assert.ok(background.includes("chrome.offscreen.createDocument"), 'background must create the internal AI host');
@@ -21,4 +23,12 @@ assert.ok(!content.includes('new Worker('), 'a webpage content script must never
 assert.ok(worker.includes("@huggingface/transformers"), 'the bundled worker source must include the local inference runtime');
 assert.ok(fs.existsSync(path.join(root, 'src/ai-host.html')), 'the static offscreen HTML file must be packaged');
 
+assert.equal(manifest.options_page, 'src/dashboard.html', 'dashboard must be registered as the extension options page');
+assert.ok(dashboardHtml.includes('data-page="overview"'), 'dashboard must provide overview navigation');
+assert.ok(dashboardHtml.includes('data-page="questions"'), 'dashboard must provide maths activity navigation');
+assert.ok(dashboardHtml.includes('data-page="ai"'), 'dashboard must provide local AI navigation');
+assert.ok(dashboardHtml.includes('data-page="settings"'), 'dashboard must provide settings navigation');
+assert.ok(dashboard.includes("target:'phantom-ai-background'"), 'dashboard model control must use PHANTOM internal messaging');
+assert.ok(content.includes('persistDashboardSnapshot'), 'content script must persist local maths activity');
+assert.ok(content.includes('state.showAnswerBubbles'), 'answer bubble preference must be respected');
 process.stdout.write('PHANTOM AI runtime wiring tests passed.\\n');

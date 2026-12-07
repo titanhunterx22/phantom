@@ -17,7 +17,10 @@
     aiReady: false,
     aiInstalled: false,
     aiLoading: false,
-    aiQueueRunning: false
+    aiQueueRunning: false,
+    autoAnswers: true,
+    showAnswerBubbles: true,
+    lastScanAt: 0
   };
 
   const aiClientId = (globalThis.crypto && typeof globalThis.crypto.randomUUID === 'function')
@@ -352,6 +355,15 @@
   }
 
   function updatePositions() {
+    if (!state.showAnswerBubbles) {
+      state.questions.forEach((item) => {
+        if (!item.card) return;
+        item.card.style.visibility = 'hidden';
+        item.card.style.pointerEvents = 'none';
+        item.card.setAttribute('aria-hidden', 'true');
+      });
+      return;
+    }
     if (!globalThis.PHANTOM_LAYOUT || !state.questions.length) return;
 
     const questionObstacles = state.questions
@@ -473,10 +485,29 @@
       (state.questions.length ? 'Maths scan complete' : 'Monitoring this page');
     panel.querySelector('.status-dot').classList.toggle('is-paused', state.paused);
     renderQuestionList();
+    persistDashboardSnapshot(solved);
+  }
+
+  function persistDashboardSnapshot(solvedCount) {
+    const snapshot = {
+      pageTitle: String(document.title || 'Untitled page').slice(0, 180),
+      pageUrl: location.origin + location.pathname,
+      lastScanAt: state.lastScanAt || Date.now(),
+      detectedCount: state.questions.length,
+      solvedCount,
+      questions: state.questions.slice(0, 60).map((item) => ({
+        text: String(item.question.text || '').slice(0, 1000),
+        status: item.solution.status || 'detected',
+        answer: String(item.solution.answer || '').slice(0, 400),
+        detail: String(item.solution.text || item.solution.formula || item.solution.reason || '').slice(0, 1600),
+        source: item.solution.status === 'ai-solved' ? 'Qwen Maths' : (item.solution.status === 'solved' ? 'PHANTOM Solver' : 'Awaiting maths AI')
+      }))
+    };
+    chrome.storage.local.set({ phantomDashboard: snapshot });
   }
 
   async function solveQueuedQuestions() {
-    if (!state.aiReady || state.aiQueueRunning || state.paused) return;
+    if (!state.aiReady || !state.autoAnswers || state.aiQueueRunning || state.paused) return;
     state.aiQueueRunning = true;
     try {
       while (state.aiReady && !state.paused) {
@@ -520,6 +551,7 @@
 
   function scanPage() {
     if (!state.enabled || state.paused) return;
+    state.lastScanAt = Date.now();
 
     const previous = new Map(state.questions.map((item) => [item.question.text.toLowerCase(), item]));
     const detected = globalThis.PHANTOM_DETECTOR.scan(document);
@@ -634,9 +666,11 @@
 
   function start() {
     chrome.storage.local.get(
-      { enabled: true, autoAnswers: true, orbPosition: null, mathModelInstalled: false },
+      { enabled: true, autoAnswers: true, showAnswerBubbles: true, orbPosition: null, mathModelInstalled: false },
       (settings) => {
         state.position = settings.orbPosition;
+        state.autoAnswers = Boolean(settings.autoAnswers);
+        state.showAnswerBubbles = settings.showAnswerBubbles !== false;
         state.aiInstalled = Boolean(settings.mathModelInstalled);
         updateModelInstallUI();
         if (state.position) setOrbPosition(state.position.left, state.position.top);
@@ -648,6 +682,14 @@
     chrome.storage.onChanged.addListener((changes, area) => {
       if (area !== 'local') return;
       if (changes.enabled) setEnabled(changes.enabled.newValue);
+      if (changes.autoAnswers) {
+        state.autoAnswers = Boolean(changes.autoAnswers.newValue);
+        if (state.autoAnswers) solveQueuedQuestions();
+      }
+      if (changes.showAnswerBubbles) {
+        state.showAnswerBubbles = Boolean(changes.showAnswerBubbles.newValue);
+        updatePositions();
+      }
       if (changes.mathModelInstalled) {
         state.aiInstalled = Boolean(changes.mathModelInstalled.newValue);
         updateModelInstallUI();

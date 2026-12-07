@@ -16,15 +16,28 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Install local inference dependencies
+        run: npm install --no-audit --no-fund
       - name: Validate extension manifest
         run: node -e "JSON.parse(require('node:fs').readFileSync('manifest.json', 'utf8'))"
-      - name: Check JavaScript syntax
+      - name: Check source syntax
         run: |
           node --check src/background.js
           node --check src/solver.js
           node --check src/question-detector.js
+          node --check src/bubble-layout.js
           node --check src/content.js
+          node --check src/ai-worker.js
+          node --check scripts/build.mjs
           node --check src/popup.js
           node --check tests/solver.test.js
-      - name: Run solver tests
-        run: node tests/solver.test.js
+          node --check tests/layout.test.js
+      - name: Run tests
+        run: npm test
+      - name: Build Edge extension
+        run: npm run build
+      - name: Verify built extension files
+        run: |
+          test -f dist/manifest.json
+          test -f dist/src/ai-worker.bundle.js
+          test -f dist/assets/phantom-mark.svg

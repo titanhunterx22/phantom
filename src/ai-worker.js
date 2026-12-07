@@ -1,6 +1,8 @@
 import { env, pipeline } from '@huggingface/transformers';
 
 const MODEL_ID = 'onnx-community/Qwen2.5-Math-1.5B-Instruct';
+const CACHE_KEY = 'phantom-qwen-maths-v1';
+const REQUIRED_BYTES = 1_450_000_000;
 const SYSTEM_PROMPT = [
   'You are PHANTOM, a careful maths problem solver and tutor.',
   'Your job is mathematics only: arithmetic, fractions, percentages, algebra, equations, geometry, trigonometry, statistics, probability, sequences, functions and calculus.',
@@ -16,9 +18,45 @@ let loading = null;
 
 env.allowRemoteModels = true;
 env.useBrowserCache = true;
+env.cacheKey = CACHE_KEY;
 
-function send(type, extra) {
+function send(type, extra = {}) {
   self.postMessage({ type, ...extra });
+}
+
+async function prepareLocalStorage() {
+  const storage = self.navigator && self.navigator.storage;
+  if (!storage) return;
+
+  let persistent = false;
+  try {
+    if (typeof storage.persist === 'function') {
+      persistent = await storage.persist();
+    }
+  } catch (_) {
+    // The browser may manage persistence itself for extension origins.
+  }
+
+  try {
+    if (typeof storage.estimate === 'function') {
+      const estimate = await storage.estimate();
+      const available = Number.isFinite(estimate.quota) && Number.isFinite(estimate.usage)
+        ? Math.max(0, estimate.quota - estimate.usage)
+        : null;
+      send('storage', {
+        persistent,
+        usage: Number.isFinite(estimate.usage) ? estimate.usage : null,
+        quota: Number.isFinite(estimate.quota) ? estimate.quota : null,
+        available
+      });
+      if (available !== null && available < REQUIRED_BYTES) {
+        throw new Error('There may not be enough browser storage for Qwen Maths. Free up at least 1.5 GB and try again.');
+      }
+    }
+  } catch (error) {
+    if (error && /not enough browser storage/.test(error.message || '')) throw error;
+    // Storage estimates can be unavailable; let the model loader report the real result.
+  }
 }
 
 async function loadModel() {
@@ -28,6 +66,8 @@ async function loadModel() {
     throw new Error('WebGPU is not available in this Edge context. Check that Edge graphics acceleration is enabled and update Edge.');
   }
 
+  await prepareLocalStorage();
+  send('starting', { model: MODEL_ID, cacheKey: CACHE_KEY });
   loading = pipeline('text-generation', MODEL_ID, {
     dtype: 'q4f16',
     device: 'webgpu',
@@ -44,7 +84,7 @@ async function loadModel() {
 
   try {
     generator = await loading;
-    send('ready', { model: MODEL_ID, dtype: 'q4f16', device: 'webgpu' });
+    send('ready', { model: MODEL_ID, dtype: 'q4f16', device: 'webgpu', cacheKey: CACHE_KEY });
     return generator;
   } catch (error) {
     generator = null;

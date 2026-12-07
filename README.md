@@ -14,18 +14,21 @@ ORACLE remains the general-purpose assistant. PHANTOM is deliberately focused on
 - Optional local Qwen maths reasoning for questions the deterministic solver cannot handle.
 - Local model download controls and progress display.
 
-## Build for Microsoft Edge
+## Install the ready-built Microsoft Edge version
 
-PHANTOM now bundles its inference runtime locally to comply with Manifest V3 extension security rules. You need Node.js 22.12 or later to build the extension.
+You do not need Node.js or a terminal to install the normal PHANTOM download.
 
-1. Download or clone this repository.
-2. Open a terminal in the repository folder.
-3. Run npm install.
-4. Run npm run build.
+1. Open the repository's [Actions page](https://github.com/titanhunterx22/phantom/actions).
+2. Open the latest successful **Validate and package PHANTOM** run on the main branch.
+3. Scroll to **Artifacts** and download **PHANTOM-Edge**.
+4. Extract the downloaded ZIP to a normal folder on your computer.
 5. Open edge://extensions in Microsoft Edge and enable Developer mode.
-6. Select Load unpacked and choose the generated dist folder.
+6. If you already loaded an older PHANTOM folder, remove that old entry first.
+7. Select **Load unpacked** and choose the extracted PHANTOM-Edge folder (the folder containing manifest.json).
 
-After pulling future changes, run npm run build again, then select Reload on PHANTOM in edge://extensions.
+The downloaded package already includes the bundled local AI runtime. You do not need to run npm install or npm run build. After a new repository update, download the newest successful PHANTOM-Edge artifact and load that folder in Edge.
+
+For developers who want to build from source, install Node.js 22.12 or later, then run npm install followed by npm run build. The generated extension is in dist/.
 
 ## Local maths AI
 

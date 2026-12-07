@@ -1,9 +1,16 @@
 {
   "manifest_version": 3,
   "name": "PHANTOM",
-  "version": "0.1.0",
-  "description": "A local-first page assistant that detects maths and physics questions and places contextual solutions beside them.",
+  "version": "0.2.0",
+  "description": "A maths-focused local AI assistant that detects problems and places contextual solutions beside them.",
   "permissions": ["storage"],
+  "host_permissions": [
+    "https://huggingface.co/*",
+    "https://*.huggingface.co/*",
+    "https://hf.co/*",
+    "https://*.hf.co/*",
+    "https://*.xethub.hf.co/*"
+  ],
   "background": {
     "service_worker": "src/background.js"
   },
@@ -17,6 +24,7 @@
       "js": [
         "src/solver.js",
         "src/question-detector.js",
+        "src/bubble-layout.js",
         "src/content.js"
       ],
       "run_at": "document_idle"
@@ -24,8 +32,16 @@
   ],
   "web_accessible_resources": [
     {
-      "resources": ["src/overlay.css"],
+      "resources": [
+        "src/overlay.css",
+        "src/ai-worker.bundle.js",
+        "src/vendor/*",
+        "assets/phantom-mark.svg"
+      ],
       "matches": ["http://*/*", "https://*/*"]
     }
-  ]
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'; worker-src 'self';"
+  }
 }

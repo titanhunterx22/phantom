@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PHANTOM</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <main class="popup">
+    <header class="header">
+      <div class="mark">P</div>
+      <div><h1>PHANTOM</h1><p>LOCAL PAGE INTELLIGENCE</p></div>
+      <span class="live-dot" aria-label="Ready"></span>
+    </header>
+    <section class="intro">
+      <span class="eyebrow">BROWSER ASSISTANT</span>
+      <h2>Your page.<br><em>Understood.</em></h2>
+      <p>Detect maths and physics questions and place contextual solutions beside them.</p>
+    </section>
+    <label class="setting-row">
+      <span><strong>PHANTOM enabled</strong><small>Show the floating assistant on webpages</small></span>
+      <input id="enabled" type="checkbox">
+    </label>
+    <div class="status"><span class="status-icon">✦</span><span id="status">Checking extension settings…</span></div>
+    <p class="privacy">Local-first foundation · No paid AI API · No page content sent to a server</p>
+  </main>
+  <script src="popup.js"></script>
+</body>
+</html>

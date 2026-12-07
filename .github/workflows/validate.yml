@@ -32,10 +32,12 @@ jobs:
           node --check src/bubble-layout.js
           node --check src/content.js
           node --check src/ai-worker.js
+          node --check src/ai-host.js
           node --check scripts/build.mjs
           node --check src/popup.js
           node --check tests/solver.test.js
           node --check tests/layout.test.js
+          node --check tests/runtime.test.js
       - name: Run tests
         run: npm test
       - name: Build Edge extension

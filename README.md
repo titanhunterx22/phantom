@@ -4,7 +4,7 @@ PHANTOM is a maths-focused, local-first browser extension for Microsoft Edge. It
 
 ORACLE remains the general-purpose assistant. PHANTOM is deliberately focused on mathematics.
 
-## Current build: 0.3.0
+## Current build: 0.3.1
 
 - Floating draggable PHANTOM bubble with an original monochrome mask mark.
 - Redesigned glass-dark assistant panel and matching popup.

@@ -1,10 +1,14 @@
-name: Validate PHANTOM
+name: Validate and package PHANTOM
 
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   validate:
@@ -41,3 +45,11 @@ jobs:
           test -f dist/manifest.json
           test -f dist/src/ai-worker.bundle.js
           test -f dist/assets/phantom-mark.svg
+      - name: Upload ready-to-install Edge package
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: PHANTOM-Edge
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30

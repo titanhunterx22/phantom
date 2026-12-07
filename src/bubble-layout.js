@@ -46,8 +46,7 @@
 
       candidates.push(
         { left: centered, top: anchor.bottom + spacing, width, height },
-        { left: centered, top: anchor.top - height - spacing, width, height },
-        { left: centered, top: anchor.top + (anchor.height - height) / 2, width, height }
+        { left: centered, top: anchor.top - height - spacing, width, height }
       );
 
       let selected = null;

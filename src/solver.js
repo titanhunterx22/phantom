@@ -164,9 +164,54 @@
     };
   }
 
+
+  function solveLinearEquation(source) {
+    const match = source.match(/(?:solve|find|work out)\s+(?:for\s+)?([0-9xX+\-*/^().\s]+?)\s*=\s*([0-9xX+\-*/^().\s]+?)(?:[?.]|$)/i);
+    if (!match || !/[x]/i.test(match[1] + match[2])) return null;
+
+    function normalise(side) {
+      return side.trim()
+        .replace(/(\d)\s*x/gi, '$1*x')
+        .replace(/x\s*(\d)/gi, 'x*$1')
+        .replace(/(\d)\s*\(/g, '$1*(')
+        .replace(/\)\s*(\d|x)/gi, ')*$1');
+    }
+
+    function at(side, x) {
+      return evaluateExpression(normalise(side).replace(/x/gi, '(' + x + ')'));
+    }
+
+    try {
+      const h0 = at(match[1], 0) - at(match[2], 0);
+      const h1 = at(match[1], 1) - at(match[2], 1);
+      const h2 = at(match[1], 2) - at(match[2], 2);
+      const slope = h1 - h0;
+      const secondDifference = h2 - 2 * h1 + h0;
+
+      if (Math.abs(secondDifference) > 1e-7) {
+        return { status: 'unsupported', reason: 'This equation is not linear. The current equation solver only handles linear equations.' };
+      }
+      if (Math.abs(slope) < 1e-10) {
+        return { status: 'unsupported', reason: 'This equation has no single unique value for x.' };
+      }
+
+      const answer = -h0 / slope;
+      return result('Linear equation', answer, '', [
+        'Rearrange the equation so the terms containing x can be isolated.',
+        'Evaluate the linear expression and solve for the unknown.',
+        'The solution is x = ' + cleanNumber(answer) + '.'
+      ], match[1].trim() + ' = ' + match[2].trim());
+    } catch (error) {
+      return { status: 'unsupported', reason: 'The equation could not be parsed safely: ' + error.message };
+    }
+  }
+
   function solve(text) {
     const source = String(text || '').replace(/\s+/g, ' ').trim();
     if (!source) return { status: 'unsupported', reason: 'No question text was found.' };
+
+    const equationResult = solveLinearEquation(source);
+    if (equationResult) return equationResult;
 
     const measurements = extractMeasurements(source);
     const force = first(measurements, 'N');

@@ -29,13 +29,13 @@ You do not need Node.js or a terminal to install the normal PHANTOM download.
 6. If you already loaded an older PHANTOM folder, remove that old entry first.
 7. Select **Load unpacked** and choose the extracted PHANTOM-Edge folder (the folder containing manifest.json).
 
-The downloaded package already includes the bundled local AI runtime and its internal WebGPU host. If initialisation fails, the dashboard displays the exact startup error so it can be diagnosed. You do not need to run npm install or npm run build. After a new repository update, download the newest successful PHANTOM-Edge artifact and load that folder in Edge.
+The downloaded package already includes the bundled local AI runtime and its internal WebGPU host. If initialisation fails, the dashboard displays the startup error so it can be diagnosed. ONNX WASM threading is limited to one helper thread to remain compatible with Edge's strict extension worker policy. You do not need to run npm install or npm run build. After a new repository update, download the newest successful PHANTOM-Edge artifact and load that folder in Edge.
 
 For developers who want to build from source, install Node.js 22.12 or later, then run npm install followed by npm run build. The generated extension is in dist/.
 
 ## Local maths AI
 
-PHANTOM uses onnx-community/Qwen2.5-Math-1.5B-Instruct through Transformers.js. The model is loaded in a dedicated local worker created by PHANTOM's bundled offscreen extension document, with the q4f16 quantisation and WebGPU. The worker is not created by the webpage content script, avoiding cross-origin worker restrictions. The first model setup downloads approximately 1.2 GB of model data from Hugging Face; subsequent visits can reuse the browser's local model cache.
+PHANTOM uses onnx-community/Qwen2.5-Math-1.5B-Instruct through Transformers.js. The model is loaded in a dedicated local worker created by PHANTOM's bundled offscreen extension document, with the q4f16 quantisation and WebGPU. The worker is not created by the webpage content script, avoiding cross-origin worker restrictions. Its ONNX WebAssembly helper is forced to one thread with proxy workers disabled, avoiding Blob-backed workers blocked by Edge extension CSP; WebGPU remains the model execution provider. The first model setup downloads approximately 1.2 GB of model data from Hugging Face; subsequent visits can reuse the browser's local model cache.
 
 To install and initialise it, open PHANTOM's floating bubble and select Install Maths AI. PHANTOM downloads the model files directly from inside its own panel, reports download progress, and stores them in Edge's Cache Storage. On later visits the button changes to Start Maths AI and the cached files are reused. You do not need Node.js, Python, a terminal, a separate model downloader, an API key or an AI application. The first download needs an internet connection; subsequent inference can run offline as long as Edge retains the browser cache.
 

@@ -23,6 +23,10 @@ env.allowRemoteModels = true;
 env.useBrowserCache = true;
 env.cacheKey = CACHE_KEY;
 
+// Edge extension CSP blocks Blob-backed WebAssembly workers. Keep ONNX helper WASM single-threaded; model inference remains on WebGPU.
+env.backends.onnx.wasm.numThreads = 1;
+env.backends.onnx.wasm.proxy = false;
+
 function send(type, extra = {}, clientId = null) {
   self.postMessage({ type, clientId, ...extra });
 }
@@ -63,6 +67,8 @@ async function prepareLocalStorage(clientId) {
     // A storage estimate is advisory; the model loader reports actual quota failures.
   }
 }
+
+send('booted', { message: 'PHANTOM maths worker started' });
 
 async function loadModel() {
   if (generator) return generator;

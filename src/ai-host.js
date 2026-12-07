@@ -46,9 +46,13 @@ function ensureWorker() {
     const parts = [];
     if (event && event.message) parts.push(event.message);
     if (event && event.filename) parts.push(event.filename + ':' + (event.lineno || 0) + ':' + (event.colno || 0));
+    if (event && event.error) {
+      const detail = event.error.stack || event.error.message || String(event.error);
+      if (detail && !parts.includes(detail)) parts.push(detail);
+    }
     const message = parts.length
       ? parts.join(' · ')
-      : 'The bundled PHANTOM maths worker could not start.';
+      : 'The bundled PHANTOM maths worker failed during startup. Edge did not expose a detailed worker error. Check the extension worker policy and local runtime bundle.';
     notifyAll('error', { stage: 'worker', message });
     nextWorker.terminate();
     if (worker === nextWorker) worker = null;

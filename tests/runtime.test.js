@@ -24,6 +24,8 @@ assert.ok(background.includes('persistAiStatus(message, sender)'), 'background s
 assert.ok(dashboard.includes("id=\"ai-error\"") || dashboard.includes("$('#ai-error')"), 'dashboard must expose model startup errors');
 assert.ok(!content.includes('new Worker('), 'a webpage content script must never create the extension worker directly');
 assert.ok(worker.includes("@huggingface/transformers"), 'the bundled worker source must include the local inference runtime');
+assert.ok(worker.includes('env.backends.onnx.wasm.numThreads = 1'), 'ONNX WASM helper must be single-threaded to avoid CSP-blocked blob workers');
+assert.ok(worker.includes('env.backends.onnx.wasm.proxy = false'), 'ONNX proxy workers must be disabled in the extension worker');
 assert.ok(fs.existsSync(path.join(root, 'src/ai-host.html')), 'the static offscreen HTML file must be packaged');
 
 assert.equal(manifest.options_page, 'src/dashboard.html', 'dashboard must be registered as the extension options page');

@@ -219,8 +219,7 @@
 
     for (const question of detected) {
       const solution = globalThis.PHANTOM_SOLVER.solve(question.text);
-      const item = createAnswerCard(question, solution, next.length);
-      next.push({ question, solution, card: item.card });
+      next.push({ question, solution, card: null });
     }
 
     cardLayer.replaceChildren();
@@ -228,8 +227,8 @@
     state.questions = next;
 
     next.forEach((item, index) => {
-      const refreshed = createAnswerCard(item.question, item.solution, index);
-      item.card = refreshed.card;
+      const created = createAnswerCard(item.question, item.solution, index);
+      item.card = created.card;
       state.cards.set(item.question.element, item);
     });
 

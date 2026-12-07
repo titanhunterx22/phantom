@@ -28,6 +28,15 @@ const arranged = layout.arrange(items, questions, { width: 900, height: 600 }, 1
 const visible = arranged.filter((item) => item.visible);
 assert.equal(visible.length, 3, 'all three answer bubbles should fit');
 
+for (const bubble of visible) {
+  const source = questions.find((question) => question.id === bubble.id);
+  const coversSource = bubble.left < source.left + source.width + 6 &&
+    bubble.left + bubble.width + 6 > source.left &&
+    bubble.top < source.top + source.height + 6 &&
+    bubble.top + bubble.height + 6 > source.top;
+  assert.equal(coversSource, false, 'an answer bubble must stay beside its own question');
+}
+
 for (let index = 0; index < visible.length; index += 1) {
   for (let other = index + 1; other < visible.length; other += 1) {
     const a = visible[index];

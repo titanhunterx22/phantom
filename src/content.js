@@ -20,7 +20,9 @@
     aiQueueRunning: false
   };
 
-  let aiWorker = null;
+  const aiClientId = (globalThis.crypto && typeof globalThis.crypto.randomUUID === 'function')
+    ? globalThis.crypto.randomUUID()
+    : 'phantom-' + Date.now() + '-' + Math.random().toString(36).slice(2);
   let aiRequestCounter = 0;
   const aiPending = new Map();
 
@@ -121,8 +123,9 @@
     }
   }
 
-  function handleAiMessage(event) {
-    const data = event.data || {};
+  function handleAiMessage(data) {
+    if (!data || data.target !== 'phantom-ai-client' || data.clientId !== aiClientId) return;
+
     if (data.type === 'storage') {
       if (Number.isFinite(data.available)) {
         const gb = (data.available / 1_000_000_000).toFixed(1);
@@ -175,54 +178,43 @@
       if (pending) {
         aiPending.delete(data.requestId);
         pending.reject(new Error(data.message || 'The local maths model failed.'));
-        state.aiReady = false;
-        state.aiLoading = false;
-        modelButton.disabled = false;
-        modelButton.textContent = 'Restart AI';
-        setModelStatus('Inference stopped · ' + (data.message || 'Maths model error'));
-        modelHint.textContent = 'A GPU error may mean memory pressure. Reload the model before trying again.';
-        if (aiWorker) {
-          aiWorker.terminate();
-          aiWorker = null;
-        }
+      }
+
+      if (data.stage === 'solve' && pending && state.aiReady) {
+        setModelStatus('Question could not be solved · ' + (data.message || 'Try again'));
+        modelHint.textContent = 'The local model is still loaded. Rescan the question to retry.';
         return;
       }
+
+      state.aiReady = false;
       state.aiLoading = false;
+      if (data.stage === 'worker') failPendingAi(data.message || 'The PHANTOM AI worker stopped.');
       modelButton.disabled = false;
       modelButton.textContent = state.aiInstalled ? 'Retry start' : 'Retry install';
       setModelStatus('Setup failed · ' + (data.message || 'Unknown error'));
-      modelHint.textContent = 'Check your connection, storage and Edge WebGPU support, then retry.';
+      modelHint.textContent = 'PHANTOM could not start its bundled local AI host. Reload PHANTOM and retry; no separate runtime installation is needed.';
     }
   }
 
-  function ensureAiWorker() {
-    if (aiWorker) return true;
-    try {
-      aiWorker = new Worker(chrome.runtime.getURL('src/ai-worker.bundle.js'), { type: 'module' });
-      aiWorker.addEventListener('message', handleAiMessage);
-      aiWorker.addEventListener('error', () => {
-        state.aiLoading = false;
-        state.aiReady = false;
-        modelButton.disabled = false;
-        modelButton.textContent = state.aiInstalled ? 'Retry start' : 'Retry install';
-        setModelStatus('AI worker stopped unexpectedly');
-        modelHint.textContent = 'Download the latest PHANTOM-Edge package from GitHub Actions and load its extracted folder.';
-        failPendingAi('The PHANTOM maths worker stopped unexpectedly.');
-        aiWorker = null;
-      });
-      return true;
-    } catch (error) {
-      setModelStatus('AI runtime not built');
-      modelHint.textContent = 'This PHANTOM copy is missing its bundled AI runtime. Install the ready-built Edge package.';
-      modelButton.disabled = false;
-      modelButton.textContent = 'Runtime missing';
-      return false;
-    }
+  chrome.runtime.onMessage.addListener(handleAiMessage);
+
+  function sendAiCommand(command) {
+    return chrome.runtime.sendMessage({
+      target: 'phantom-ai-background',
+      clientId: aiClientId,
+      ...command
+    }).then((response) => {
+      if (!response || !response.ok) {
+        throw new Error(response && response.error
+          ? response.error
+          : 'PHANTOM did not receive a response from its internal AI host.');
+      }
+      return response;
+    });
   }
 
-  function loadAiModel() {
+  async function loadAiModel() {
     if (state.aiReady || state.aiLoading) return;
-    if (!ensureAiWorker()) return;
     state.aiLoading = true;
     modelButton.disabled = true;
     modelButton.textContent = state.aiInstalled ? 'Starting…' : 'Installing…';
@@ -231,18 +223,33 @@
       ? 'Starting the model from this device’s local cache'
       : 'Downloading Qwen directly inside PHANTOM. Keep this tab open.';
     setModelStatus(state.aiInstalled ? 'Starting local model' : 'Starting first-time download');
-    aiWorker.postMessage({ type: 'load' });
+
+    try {
+      await sendAiCommand({ type: 'load' });
+    } catch (error) {
+      state.aiLoading = false;
+      modelButton.disabled = false;
+      modelButton.textContent = state.aiInstalled ? 'Retry start' : 'Retry install';
+      setModelStatus('Could not start local AI · ' + (error.message || String(error)));
+      modelHint.textContent = 'The bundled runtime is part of PHANTOM. Reload the extension and try again; you do not need to install anything separately.';
+    }
   }
 
   function askAi(question) {
     return new Promise((resolve, reject) => {
-      if (!aiWorker || !state.aiReady) {
+      if (!state.aiReady) {
         reject(new Error('Load the Qwen maths model first.'));
         return;
       }
       const requestId = ++aiRequestCounter;
       aiPending.set(requestId, { resolve, reject });
-      aiWorker.postMessage({ type: 'solve', requestId, question });
+      sendAiCommand({ type: 'solve', requestId, question }).catch((error) => {
+        const pending = aiPending.get(requestId);
+        if (pending) {
+          aiPending.delete(requestId);
+          pending.reject(error);
+        }
+      });
     });
   }
 

@@ -44,7 +44,10 @@ jobs:
         run: |
           test -f dist/manifest.json
           test -f dist/src/ai-worker.bundle.js
+          test -f dist/src/ai-host.html
+          test -f dist/src/ai-host.js
           test -f dist/assets/phantom-mark.svg
+          test $(wc -c < dist/src/ai-worker.bundle.js) -gt 1000000
       - name: Upload ready-to-install Edge package
         if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4

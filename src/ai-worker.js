@@ -1,3 +1,5 @@
+'use strict';
+
 import { env, pipeline } from '@huggingface/transformers';
 
 const MODEL_ID = 'onnx-community/Qwen2.5-Math-1.5B-Instruct';
@@ -15,26 +17,29 @@ const SYSTEM_PROMPT = [
 
 let generator = null;
 let loading = null;
+const loadingClients = new Set();
 
 env.allowRemoteModels = true;
 env.useBrowserCache = true;
 env.cacheKey = CACHE_KEY;
 
-function send(type, extra = {}) {
-  self.postMessage({ type, ...extra });
+function send(type, extra = {}, clientId = null) {
+  self.postMessage({ type, clientId, ...extra });
 }
 
-async function prepareLocalStorage() {
+function broadcastLoading(type, extra = {}) {
+  for (const clientId of loadingClients) send(type, extra, clientId);
+}
+
+async function prepareLocalStorage(clientId) {
   const storage = self.navigator && self.navigator.storage;
   if (!storage) return;
 
   let persistent = false;
   try {
-    if (typeof storage.persist === 'function') {
-      persistent = await storage.persist();
-    }
+    if (typeof storage.persist === 'function') persistent = await storage.persist();
   } catch (_) {
-    // The browser may manage persistence itself for extension origins.
+    // Extension storage persistence can be browser-managed.
   }
 
   try {
@@ -48,53 +53,57 @@ async function prepareLocalStorage() {
         usage: Number.isFinite(estimate.usage) ? estimate.usage : null,
         quota: Number.isFinite(estimate.quota) ? estimate.quota : null,
         available
-      });
+      }, clientId);
       if (available !== null && available < REQUIRED_BYTES) {
         throw new Error('There may not be enough browser storage for Qwen Maths. Free up at least 1.5 GB and try again.');
       }
     }
   } catch (error) {
     if (error && /not enough browser storage/.test(error.message || '')) throw error;
-    // Storage estimates can be unavailable; let the model loader report the real result.
+    // A storage estimate is advisory; the model loader reports actual quota failures.
   }
 }
 
 async function loadModel() {
   if (generator) return generator;
   if (loading) return loading;
+
   if (!self.navigator || !self.navigator.gpu) {
-    throw new Error('WebGPU is not available in this Edge context. Check that Edge graphics acceleration is enabled and update Edge.');
+    throw new Error('WebGPU is unavailable in PHANTOM’s extension worker. Update Edge and check graphics acceleration.');
   }
 
-  await prepareLocalStorage();
-  send('starting', { model: MODEL_ID, cacheKey: CACHE_KEY });
-  loading = pipeline('text-generation', MODEL_ID, {
-    dtype: 'q4f16',
-    device: 'webgpu',
-    progress_callback(event) {
-      send('progress', {
-        status: event && event.status ? event.status : 'loading',
-        file: event && event.file ? String(event.file) : '',
-        progress: event && Number.isFinite(event.progress) ? event.progress : null,
-        loaded: event && Number.isFinite(event.loaded) ? event.loaded : null,
-        total: event && Number.isFinite(event.total) ? event.total : null
-      });
-    }
-  });
+  loading = (async () => {
+    await prepareLocalStorage([...loadingClients][0] || null);
+    broadcastLoading('starting', { model: MODEL_ID, cacheKey: CACHE_KEY });
+
+    return pipeline('text-generation', MODEL_ID, {
+      dtype: 'q4f16',
+      device: 'webgpu',
+      progress_callback(event) {
+        broadcastLoading('progress', {
+          status: event && event.status ? event.status : 'loading',
+          file: event && event.file ? String(event.file) : '',
+          progress: event && Number.isFinite(event.progress) ? event.progress : null,
+          loaded: event && Number.isFinite(event.loaded) ? event.loaded : null,
+          total: event && Number.isFinite(event.total) ? event.total : null
+        });
+      }
+    });
+  })();
 
   try {
     generator = await loading;
-    send('ready', { model: MODEL_ID, dtype: 'q4f16', device: 'webgpu', cacheKey: CACHE_KEY });
     return generator;
   } catch (error) {
     generator = null;
     throw error;
   } finally {
     loading = null;
+    loadingClients.clear();
   }
 }
 
-async function solve(question, requestId) {
+async function solve(question, requestId, clientId) {
   if (!generator) throw new Error('The maths model has not finished loading.');
   const output = await generator([
     { role: 'system', content: SYSTEM_PROMPT },
@@ -114,22 +123,25 @@ async function solve(question, requestId) {
     answer = generated;
   }
   if (!answer.trim()) throw new Error('The model returned an empty response. Try rescanning the question.');
-  send('answer', { requestId, answer: answer.trim() });
+  send('answer', { requestId, answer: answer.trim() }, clientId);
 }
 
 self.addEventListener('message', async (event) => {
   const data = event.data || {};
+  const clientId = data.clientId || null;
   try {
     if (data.type === 'load') {
+      if (clientId) loadingClients.add(clientId);
       await loadModel();
+      send('ready', { model: MODEL_ID, dtype: 'q4f16', device: 'webgpu', cacheKey: CACHE_KEY }, clientId);
     } else if (data.type === 'solve') {
-      await solve(data.question, data.requestId);
+      await solve(data.question, data.requestId, clientId);
     }
   } catch (error) {
     send('error', {
       requestId: data.requestId || null,
       stage: data.type || 'unknown',
       message: error && error.message ? error.message : String(error)
-    });
+    }, clientId);
   }
 });

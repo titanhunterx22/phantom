@@ -3,7 +3,10 @@
   "name": "PHANTOM",
   "version": "0.3.0",
   "description": "A maths-focused local AI assistant that detects problems and places contextual solutions beside them.",
-  "permissions": ["storage"],
+  "permissions": [
+    "storage",
+    "offscreen"
+  ],
   "host_permissions": [
     "https://huggingface.co/*",
     "https://*.huggingface.co/*",
@@ -20,7 +23,10 @@
   },
   "content_scripts": [
     {
-      "matches": ["http://*/*", "https://*/*"],
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
       "js": [
         "src/solver.js",
         "src/question-detector.js",
@@ -34,11 +40,12 @@
     {
       "resources": [
         "src/overlay.css",
-        "src/ai-worker.bundle.js",
-        "src/vendor/*",
         "assets/phantom-mark.svg"
       ],
-      "matches": ["http://*/*", "https://*/*"]
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ]
     }
   ],
   "content_security_policy": {

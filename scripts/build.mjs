@@ -9,7 +9,7 @@ const output = path.join(root, 'dist');
 async function copySource(source, destination) {
   await mkdir(destination, { recursive: true });
   for (const entry of await readdir(source, { withFileTypes: true })) {
-    if (entry.name === 'ai-worker.js' || entry.name === 'ai-worker.bundle.js') continue;
+    if (['ai-host.js', 'ai-worker.js', 'ai-worker.bundle.js', 'ai-runtime.js', 'ai-runtime.bundle.js'].includes(entry.name)) continue;
     const from = path.join(source, entry.name);
     const to = path.join(destination, entry.name);
     if (entry.isDirectory()) await copySource(from, to);
@@ -31,9 +31,9 @@ await build({
     outDir: output,
     emptyOutDir: false,
     lib: {
-      entry: path.join(root, 'src', 'ai-worker.js'),
+      entry: path.join(root, 'src', 'ai-runtime.js'),
       formats: ['es'],
-      fileName: () => 'src/ai-worker.bundle.js'
+      fileName: () => 'src/ai-runtime.bundle.js'
     },
     rollupOptions: {
       output: {
@@ -44,4 +44,4 @@ await build({
   }
 });
 
-console.log('PHANTOM extension built in ./dist. Load the dist folder in edge://extensions.');
+console.log('PHANTOM extension built in ./dist. The bundled AI runtime runs directly in the hidden extension document. Load the dist folder in edge://extensions.');

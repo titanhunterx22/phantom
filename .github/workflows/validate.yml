@@ -31,7 +31,7 @@ jobs:
           node --check src/question-detector.js
           node --check src/bubble-layout.js
           node --check src/content.js
-          node --check src/ai-worker.js
+          node --check src/ai-runtime.js
           node --check src/ai-host.js
           node --check src/dashboard.js
           node --check scripts/build.mjs
@@ -46,14 +46,15 @@ jobs:
       - name: Verify built extension files
         run: |
           test -f dist/manifest.json
-          test -f dist/src/ai-worker.bundle.js
+          test -f dist/src/ai-runtime.bundle.js
           test -f dist/src/ai-host.html
           test -f dist/src/ai-host.js
           test -f dist/src/dashboard.html
           test -f dist/src/dashboard.css
           test -f dist/src/dashboard.js
           test -f dist/assets/phantom-mark.svg
-          test $(wc -c < dist/src/ai-worker.bundle.js) -gt 1000000
+          test $(wc -c < dist/src/ai-runtime.bundle.js) -gt 1000000
+          test ! -e dist/src/ai-worker.bundle.js
       - name: Upload ready-to-install Edge package
         if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4

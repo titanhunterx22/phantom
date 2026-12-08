@@ -66,8 +66,8 @@ async function ensureAiHostDocument() {
   if (!creatingAiHost) {
     creatingAiHost = chrome.offscreen.createDocument({
       url: AI_HOST_DOCUMENT,
-      reasons: ['WORKERS'],
-      justification: 'Run PHANTOM’s bundled local maths model in an extension-owned worker with WebGPU, without using the webpage origin.'
+      reasons: ['BLOBS'],
+      justification: 'Run PHANTOM’s bundled local maths model directly in its hidden extension document with WebGPU, without a separate worker or webpage origin.'
     }).finally(() => {
       creatingAiHost = null;
     });

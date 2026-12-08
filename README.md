@@ -13,7 +13,7 @@ ORACLE remains the general-purpose assistant. PHANTOM is deliberately focused on
 - Existing deterministic calculations remain the first choice for supported expressions and formula questions.
 - Optional local Qwen maths reasoning for questions the deterministic solver cannot handle.
 - First-run AI installation directly from the PHANTOM panel, with download progress, Edge Cache Storage reuse and local storage checks.
-- An internal offscreen extension document owns the WebGPU worker, so the webpage content script never tries to start a cross-origin extension worker. The host relays progress through runtime messages; persistent AI status is written by the service worker.
+- A hidden extension document hosts Transformers.js directly. PHANTOM does not need to launch a separate top-level model worker, avoiding the failing extension module-worker boundary. The host relays progress through runtime messages; persistent AI status is written by the service worker.
 - Repeat visits can start the already-cached model without downloading it again.
 - Local model download controls and progress display.
 
@@ -35,7 +35,7 @@ For developers who want to build from source, install Node.js 22.12 or later, th
 
 ## Local maths AI
 
-PHANTOM uses onnx-community/Qwen2.5-Math-1.5B-Instruct through Transformers.js. The model is loaded in a dedicated local worker created by PHANTOM's bundled offscreen extension document, with the q4f16 quantisation and WebGPU. The worker is not created by the webpage content script, avoiding cross-origin worker restrictions. Its ONNX WebAssembly helper is forced to one thread with proxy workers disabled, avoiding Blob-backed workers blocked by Edge extension CSP; WebGPU remains the model execution provider. The first model setup downloads approximately 1.2 GB of model data from Hugging Face; subsequent visits can reuse the browser's local model cache.
+PHANTOM uses onnx-community/Qwen2.5-Math-1.5B-Instruct through Transformers.js. The model is loaded directly by PHANTOM's bundled offscreen extension document, with the q4f16 quantisation and WebGPU. The webpage content script only sends commands through extension messaging. Its ONNX WebAssembly helper is forced to one thread with proxy workers disabled; WebGPU remains the model execution provider. The first model setup downloads approximately 1.2 GB of model data from Hugging Face; subsequent visits can reuse the browser's local model cache.
 
 To install and initialise it, open PHANTOM's floating bubble and select Install Maths AI. PHANTOM downloads the model files directly from inside its own panel, reports download progress, and stores them in Edge's Cache Storage. On later visits the button changes to Start Maths AI and the cached files are reused. You do not need Node.js, Python, a terminal, a separate model downloader, an API key or an AI application. The first download needs an internet connection; subsequent inference can run offline as long as Edge retains the browser cache.
 
@@ -65,8 +65,8 @@ PHANTOM requests local storage and access to Hugging Face model-file hosts so it
 - src/solver.js: deterministic maths and formula solver.
 - src/question-detector.js: visible maths-question detection.
 - src/bubble-layout.js: collision-aware answer-bubble placement.
-- src/ai-worker.js: local Qwen maths inference worker source.
-- src/ai-host.html and src/ai-host.js: internal offscreen extension document that owns and relays the WebGPU worker.
+- src/ai-runtime.js: local Qwen maths runtime hosted directly in the internal offscreen extension document.
+- src/ai-host.html: internal offscreen extension document that loads the local AI runtime.
 - src/content.js: page scan, UI, model lifecycle and answer rendering.
 - src/overlay.css: floating bubble, panel and answer-bubble styling.
 - assets/phantom-mark.svg: PHANTOM logo mark.

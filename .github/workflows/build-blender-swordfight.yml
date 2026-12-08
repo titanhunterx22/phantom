@@ -1,0 +1,50 @@
+name: Build Blender Swordfight
+
+on:
+  push:
+    branches:
+      - build/blender-swordfight
+    paths:
+      - "blender/**"
+      - ".github/workflows/build-blender-swordfight.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-blend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out isolated build branch
+        uses: actions/checkout@v4
+
+      - name: Install Blender
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender
+          blender --version
+
+      - name: Build editable .blend project
+        run: |
+          mkdir -p output
+          blender --background --factory-startup --python blender/create_scene.py
+          test -s output/SWORD-OF-ASCENSION.blend
+          ls -lh output/SWORD-OF-ASCENSION.blend
+
+      - name: Package editable Blender project
+        run: |
+          cd output
+          zip -9 SWORD-OF-ASCENSION.zip SWORD-OF-ASCENSION.blend
+          ls -lh SWORD-OF-ASCENSION.zip
+
+      - name: Upload Blender project
+        uses: actions/upload-artifact@v4
+        with:
+          name: SWORD-OF-ASCENSION
+          path: |
+            output/SWORD-OF-ASCENSION.blend
+            output/SWORD-OF-ASCENSION.zip
+          if-no-files-found: error
+          retention-days: 14

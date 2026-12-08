@@ -48,7 +48,7 @@ jobs:
           test -f dist/manifest.json
           test -f dist/src/ai-runtime.bundle.js
           test -f dist/src/ai-host.html
-          test -f dist/src/ai-host.js
+          test ! -e dist/src/ai-host.js
           test -f dist/src/dashboard.html
           test -f dist/src/dashboard.css
           test -f dist/src/dashboard.js
